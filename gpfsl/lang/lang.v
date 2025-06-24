@@ -24,15 +24,15 @@ Open Scope loc_scope.
 Open Scope Z_scope.
 
 (** Literals **)
-Inductive lit := | LitPoison | LitLoc (l : loc) | LitInt (n : Z).
+Inductive lit := | LitPoison | LitLoc (l : tagged_loc) | LitInt (n : Z).
 
 Global Instance lit_inhabited : Inhabited lit := populate LitPoison.
 
 (** Expressions and values. *)
 
-Inductive un_op := | NegOp | MinusUnOp.
+Inductive un_op := | NegOp | MinusUnOp | LoadTagOp.
 
-Inductive bin_op := | PlusOp | MinusOp | MultOp | QuotOp | DivOp | RemOp | ModOp | LeOp | LtOp | EqOp | OffsetOp.
+Inductive bin_op := | PlusOp | MinusOp | MultOp | QuotOp | DivOp | RemOp | ModOp | LeOp | LtOp | EqOp | OffsetOp | TagOp.
 
 Module base.
   (** Base expression language without views *)
@@ -192,7 +192,7 @@ Module base.
   Lemma subst_v_eq (xl : list binder) (vsl : vec val (length xl)) e :
     Some $ subst_v xl vsl e = subst_l xl (of_val <$> vec_to_list vsl) e.
   Proof.
-    revert vsl. induction xl=>/= vsl; inv_vec vsl=>//=v vsl. by rewrite -IHxl.
+    revert vsl. induction xl as [|?? IH]=>/= vsl; inv_vec vsl=>//=v vsl. by rewrite -IH.
   Qed.
 
   (** The stepping relation *)
@@ -209,7 +209,9 @@ Module base.
   | UnOpNeg z :
       un_op_eval NegOp (LitInt z) (lit_of_bool $ bool_decide (z = 0))
   | UnOpMinus z :
-      un_op_eval MinusUnOp (LitInt z) (LitInt (-z)).
+      un_op_eval MinusUnOp (LitInt z) (LitInt (-z))
+  | UnOpLoadTag l tag :
+      un_op_eval LoadTagOp (LitLoc $ TLoc l tag) (LitInt tag).
 
   Notation memory := (@memory loc lblock_loc val).
   Notation event := (@event loc val).
@@ -238,12 +240,19 @@ Module base.
   | LocIntComp z l  : lit_comparable (LitLoc l) (LitInt z)
   | IntLocComp z l  : lit_comparable (LitInt z) (LitLoc l).
 
+  Lemma lit_int_comparable M z1 z2 :
+    lit_eq M (LitInt z1) (LitInt z2) ∨ lit_neq (LitInt z1) (LitInt z2).
+  Proof. destruct (decide (z1 = z2)) as [->|]; [left|right]; by constructor. Qed.
+  Lemma lit_loc_comparable M l1 l2 :
+    lit_eq M (LitLoc l1) (LitLoc l2) ∨ lit_neq (LitLoc l1) (LitLoc l2).
+  Proof. destruct (decide (l1 = l2)) as [->|]; [left|right]; by constructor. Qed.
+
   Lemma lit_comparable_spec M l1 l2 :
     lit_comparable l1 l2 ↔ lit_eq M l1 l2 ∨ lit_neq l1 l2.
   Proof.
     intros. split=>[|[]]; inversion 1; subst; try by constructor.
-    - destruct (decide (z1 = z2)) as [->|]; [left|right]; by constructor.
-    - destruct (decide (l0 = l3)) as [->|]; [left|right]; by constructor.
+    - apply lit_int_comparable.
+    - apply lit_loc_comparable.
     - right. constructor.
     - right. constructor.
   Qed.
@@ -272,68 +281,72 @@ Module base.
       lit_eq M l1 l2 → bin_op_eval M EqOp l1 l2 (lit_of_bool true)
   | BinOpEqFalse l1 l2 :
       lit_neq l1 l2 → bin_op_eval M EqOp l1 l2 (lit_of_bool false)
-  | BinOpOffset l z :
-      bin_op_eval M OffsetOp (LitLoc l) (LitInt z) (LitLoc $ l >> Z.to_nat z).
+  | BinOpOffsetSome l tag z :
+      bin_op_eval M OffsetOp (LitLoc $ TLoc (Some l) tag) (LitInt z) (LitLoc $ TLoc (Some (l >> Z.to_nat z)) tag)
+  | BinOpOffsetNone tag z :
+      bin_op_eval M OffsetOp (LitLoc $ TLoc None tag) (LitInt z) (LitLoc $ TLoc None tag)
+  | BinOpTag l tag tag' :
+      bin_op_eval M TagOp (LitLoc $ TLoc l tag) (LitInt tag') (LitLoc $ TLoc l tag').
 
   (* turn AVal to poison *)
   Inductive memval_val_rel : value.val → val → Prop :=
   | memval_val_VVal v : memval_val_rel (VVal v) v
   | memval_val_AVal : memval_val_rel AVal (LitV LitPoison).
 
-  Inductive head_step M 𝓥 : expr → option event → expr → list expr → Prop :=
+  Inductive base_step M 𝓥 : expr → option event → expr → list expr → Prop :=
   | BetaS f xl e e' el:
       Forall (λ ei, is_Some (to_val ei)) el →
       Closed (f :b: xl +b+ []) e →
       subst_l (f::xl) (Rec f xl e :: el) e = Some e' →
-      head_step M 𝓥 (App (Rec f xl e) el)
+      base_step M 𝓥 (App (Rec f xl e) el)
                   None
                   e'
                   []
   | UnOpS op l l' :
       un_op_eval op l l' →
-      head_step M 𝓥 (UnOp op (Lit l))
+      base_step M 𝓥 (UnOp op (Lit l))
                   None
                   (Lit l')
                   []
   | BinOpS op l1 l2 l' :
       bin_op_eval M op l1 l2 l' →
-      head_step M 𝓥 (BinOp op (Lit l1) (Lit l2))
+      base_step M 𝓥 (BinOp op (Lit l1) (Lit l2))
                   None
                   (Lit l')
                   []
   | CaseS i el e :
       0 ≤ i →
       el !! (Z.to_nat i) = Some e →
-      head_step M 𝓥 (Case (Lit $ LitInt i) el)
+      base_step M 𝓥 (Case (Lit $ LitInt i) el)
                   None
                   e
                   []
   | ForkS e :
-      head_step M 𝓥 (Fork e)
+      base_step M 𝓥 (Fork e)
                   None
                   (Lit LitPoison)
                   [e]
   | AllocS n l:
       0 < n →
-      head_step M 𝓥 (Alloc $ Lit $ LitInt n)
+      base_step M 𝓥 (Alloc $ Lit $ LitInt n)
                   (Some $ event.Alloc l (Z.to_pos n))
-                  (Lit $ LitLoc l)
+                  (Lit $ LitLoc $ TLoc (Some l) 0%Z)
                   []
   | FreeS n (l : loc) :
       0 < n →
-      head_step M 𝓥 (Free (Lit $ LitInt n) (Lit $ LitLoc l))
+      base_step M 𝓥 (Free (Lit $ LitInt n) (Lit $ LitLoc $ TLoc (Some l) 0%Z))
                   (Some $ Dealloc l (Z.to_pos n))
                   (Lit LitPoison)
                   []
   | ReadS (l : loc) (v: value.val) vr o :
       memval_val_rel v vr →
-      head_step M 𝓥 (Read o (Lit $ LitLoc l))
+      base_step M 𝓥 (Read o (Lit $ LitLoc $ TLoc (Some l) 0%Z))
                   (Some $ event.Read l v o)
                   (of_val vr)
                   []
   | WriteS (l : loc) e v o :
       to_val e = Some v →
-      head_step M 𝓥 (Write o (Lit $ LitLoc l) e)
+      base_step M 𝓥 (Write o (Lit $ LitLoc $ TLoc (Some l) 0%Z) e)
                   (Some $ event.Write l v o)
                   (Lit LitPoison)
                   []
@@ -352,7 +365,7 @@ Module base.
       (* all readable values must be comparable *)
       (∀ t m, M !! (l,t) = Some m → 𝓥.(cur) !!w l ⊑ Some t
           → ∃ v, memval_val_rel m.(mval) (LitV v) ∧ lit_comparable lit1 v) →
-      head_step M 𝓥 (CAS (Lit $ LitLoc l) e1 e2 orf or ow)
+      base_step M 𝓥 (CAS (Lit $ LitLoc $ TLoc (Some l) 0%Z) e1 e2 orf or ow)
                   (Some $ event.Read l (VVal $ LitV lito) orf)
                   (Lit $ lit_of_bool false)
                   []
@@ -363,22 +376,22 @@ Module base.
       (* all readable values must be comparable *)
       (∀ t m, M !! (l,t) = Some m → 𝓥.(cur) !!w l ⊑ Some t
           → ∃ v, memval_val_rel m.(mval) (LitV v) ∧ lit_comparable lit1 v) →
-      head_step M 𝓥 (CAS (Lit $ LitLoc l) e1 e2 orf or ow)
+      base_step M 𝓥 (CAS (Lit $ LitLoc $ TLoc (Some l) 0%Z) e1 e2 orf or ow)
                   (Some $ event.Update l (LitV lito) v2 or ow)
                   (Lit $ lit_of_bool true)
                   []
   | FAcqS :
-      head_step M 𝓥 (FenceAcq)
+      base_step M 𝓥 (FenceAcq)
                   (Some $ Fence AcqRel Relaxed)
                   (Lit LitPoison)
                   []
   | FRelS :
-      head_step M 𝓥 (FenceRel)
+      base_step M 𝓥 (FenceRel)
                   (Some $ Fence Relaxed AcqRel)
                   (Lit LitPoison)
                   []
   | FSCS :
-      head_step M 𝓥 (FenceSC)
+      base_step M 𝓥 (FenceSC)
                   (Some $ Fence SeqCst SeqCst)
                   (Lit LitPoison)
                   []
@@ -407,11 +420,11 @@ Module base.
   Proof. intros [v ?]. destruct Ki; simplify_option_eq; eauto. Qed.
 
   Lemma val_stuck M 𝓥 e1 evt e2 efs :
-    head_step M 𝓥 e1 evt e2 efs → to_val e1 = None.
+    base_step M 𝓥 e1 evt e2 efs → to_val e1 = None.
   Proof. destruct 1; naive_solver. Qed.
 
-  Lemma head_ctx_step_val M 𝓥 Ki e evt e2 efs :
-    head_step M 𝓥 (fill_item Ki e) evt e2 efs → is_Some (to_val e).
+  Lemma base_ctx_step_val M 𝓥 Ki e evt e2 efs :
+    base_step M 𝓥 (fill_item Ki e) evt e2 efs → is_Some (to_val e).
   Proof.
     destruct Ki; inversion_clear 1; decompose_Forall_hyps;
     simplify_option_eq; by eauto.
@@ -422,11 +435,11 @@ Module base.
     map of_val vl1 ++ e1 :: el1 = map of_val vl2 ++ e2 :: el2 →
     vl1 = vl2 ∧ el1 = el2.
   Proof.
-    revert vl2; induction vl1; destruct vl2; intros H1 H2; inversion 1.
+    revert vl2; induction vl1 as [|?? IH1]; intros [|? vl2]; intros H1 H2; inversion 1.
     - done.
     - subst. by rewrite to_of_val in H1.
     - subst. by rewrite to_of_val in H2.
-    - destruct (IHvl1 vl2); auto. split; f_equal; auto. by apply (inj of_val).
+    - destruct (IH1 vl2); auto. split; f_equal; auto. by apply (inj of_val).
   Qed.
 
   Lemma fill_item_no_val_inj Ki1 Ki2 e1 e2 :
@@ -450,11 +463,13 @@ Module base.
   (** Closed expressions *)
   Lemma is_closed_weaken X Y e : is_closed X e → X ⊆ Y → is_closed Y e.
   Proof.
-    revert e X Y. fix FIX 1; destruct e=>X Y/=; try naive_solver.
+    revert e X Y. fix FIX 1; intros [] X Y; try naive_solver.
     - naive_solver set_solver.
-    - rewrite !andb_True. intros [He Hel] HXY. split; first by eauto.
+    - rename select (list expr) into el.
+      rewrite !andb_True. intros [He Hel] HXY. split; first by eauto.
       induction el=>/=; naive_solver.
-    - rewrite !andb_True. intros [He Hel] HXY. split; first by eauto.
+    - rename select (list expr) into el.
+      rewrite !andb_True. intros [He Hel] HXY. split; first by eauto.
       induction el=>/=; naive_solver.
   Qed.
 
@@ -463,12 +478,14 @@ Module base.
 
   Lemma is_closed_subst X e x es : is_closed X e → x ∉ X → subst x es e = e.
   Proof.
-    revert e X. fix FIX 1; destruct e=> X /=; rewrite ?bool_decide_spec ?andb_True=> He ?;
+    revert e X. fix FIX 1; intros [] X; rewrite /= ?bool_decide_spec ?andb_True=> He ?;
       repeat case_bool_decide; simplify_eq/=; f_equal;
       try by intuition eauto with set_solver.
-    - case He=> _. clear He. induction el=>//=. rewrite andb_True=>?.
+    - rename select (list expr) into el.
+      case He=> _. clear He. induction el=>//=. rewrite andb_True=>?.
       f_equal; intuition eauto with set_solver.
-    - case He=> _. clear He. induction el=>//=. rewrite andb_True=>?.
+    - rename select (list expr) into el.
+      case He=> _. clear He. induction el=>//=. rewrite andb_True=>?.
       f_equal; intuition eauto with set_solver.
   Qed.
 
@@ -481,14 +498,17 @@ Module base.
   Lemma subst_is_closed X x es e :
     is_closed X es → is_closed (x::X) e → is_closed X (subst x es e).
   Proof.
-    revert e X. fix FIX 1; destruct e=>X //=; repeat (case_bool_decide=>//=);
+    revert e X. fix FIX 1; intros []=>X //=; repeat (case_bool_decide=>//=);
       try naive_solver; rewrite ?andb_True; intros.
     - set_solver.
     - eauto using is_closed_weaken with set_solver.
-    - eapply is_closed_weaken; first done.
+    - rename select (binder) into f. rename select (list binder) into xl.
+      eapply is_closed_weaken; first done.
       destruct (decide (BNamed x = f)), (decide (BNamed x ∈ xl)); set_solver.
-    - split; first naive_solver. induction el; naive_solver.
-    - split; first naive_solver. induction el; naive_solver.
+    - rename select (list expr) into el.
+      split; first naive_solver. induction el; naive_solver.
+    - rename select (list expr) into el.
+      split; first naive_solver. induction el; naive_solver.
   Qed.
 
   Lemma subst'_is_closed X b es e :
@@ -502,9 +522,9 @@ Module base.
   Proof.
     refine (inj_countable'
       (λ o, match o with PlusOp => 0 | MinusOp => 1 | LeOp => 2 |
-                    LtOp => 3 | EqOp => 4 | OffsetOp => 5 | ModOp => 6 | DivOp => 7 | MultOp => 8 | QuotOp => 9 | RemOp => 10 end)
+                    LtOp => 3 | EqOp => 4 | OffsetOp => 5 | ModOp => 6 | DivOp => 7 | MultOp => 8 | QuotOp => 9 | RemOp => 10 | TagOp => 11 end)
       (λ x, match x with 0 => PlusOp | 1 => MinusOp | 2 => LeOp |
-                    3 => LtOp | 4 => EqOp | 5 => OffsetOp | 6 => ModOp | 7 => DivOp | 8 => MultOp | 9 => QuotOp | _ => RemOp end) _);
+                    3 => LtOp | 4 => EqOp | 5 => OffsetOp | 6 => ModOp | 7 => DivOp | 8 => MultOp | 9 => QuotOp | 10 => RemOp | _ => TagOp end) _);
     by intros [].
   Qed.
   Global Instance un_op_dec_eq : EqDecision un_op.
@@ -512,8 +532,8 @@ Module base.
   Global Instance un_op_countable : Countable un_op.
   Proof.
     refine (inj_countable'
-      (λ o, match o with NegOp => true | MinusUnOp => false end)
-      (λ x, match x with true => NegOp | false => MinusUnOp end) _); by intros [].
+      (λ o, match o with NegOp => 0 | MinusUnOp => 1 | LoadTagOp => 2 end)
+      (λ x, match x with 0 => NegOp | 1 => MinusUnOp | _ => LoadTagOp end) _); by intros [].
   Qed.
 
   Global Instance lit_dec_eq : EqDecision lit.
@@ -567,16 +587,16 @@ Module base.
   Lemma expr_beq_correct (e1 e2 : expr) : expr_beq e1 e2 ↔ e1 = e2.
   Proof.
     revert e1 e2; fix FIX 1;
-      destruct e1 as [| |? el1| | | |? el1| | | | | | | | |],
-               e2 as [| |? el2| | | |? el2| | | | | | | | |]; simpl; try done;
+      intros  [| |? el1| | | |? el1| | | | | | | | |]
+              [| |? el2| | | |? el2| | | | | | | | |]; simpl; try done;
     rewrite ?andb_True ?bool_decide_spec ?FIX;
     try (split; intro; [destruct_and?|split_and?]; congruence).
     - match goal with |- context [?F el1 el2] => assert (F el1 el2 ↔ el1 = el2) end.
-      { revert el2. induction el1 as [|el1h el1q]; destruct el2; try done.
+      { revert el2. induction el1 as [|el1h el1q]; intros []; try done.
         specialize (FIX el1h). naive_solver. }
       clear FIX. naive_solver.
     - match goal with |- context [?F el1 el2] => assert (F el1 el2 ↔ el1 = el2) end.
-      { revert el2. induction el1 as [|el1h el1q]; destruct el2; try done.
+      { revert el2. induction el1 as [|el1h el1q]; intros []; try done.
         specialize (FIX el1h). naive_solver. }
       clear FIX. naive_solver.
   Qed.
@@ -634,7 +654,7 @@ Module base.
        | GenNode 15 [e1; e2] => Free (go e1) (go e2)
        | _ => Lit LitPoison
        end) _).
-    fix FIX 1. intros []; f_equal=>//; revert el; clear -FIX.
+    fix FIX 1. intros []; f_equal=>//; revert select (list expr); clear -FIX.
     - fix FIX_INNER 1. intros []; [done|]. by simpl; f_equal.
     - fix FIX_INNER 1. intros []; [done|]. by simpl; f_equal.
   Qed.
@@ -681,7 +701,8 @@ Export base.
 (* Some coercions for expresions *)
 Coercion lit_of_bool : bool >-> lit.
 Coercion LitInt : Z >-> lit.
-Coercion LitLoc : loc >-> lit.
+Coercion loc_to_tagged_loc : loc >-> tagged_loc.
+Coercion LitLoc : tagged_loc >-> lit.
 
 (** The state *)
 Notation baseMessage := (@baseMessage loc lblock_loc val).
@@ -726,30 +747,29 @@ Module nopro_lang.
   Lemma forkView_subseteq 𝓥: forkView 𝓥 ⊑ 𝓥.
   Proof. rewrite /forkView; split; simpl; [done..|apply cur_acq]. Qed.
 
-  Inductive head_step :
+  Inductive base_step :
     expr → state → list Empty_set → expr → state → list expr → Prop :=
   | pure_step σ 𝓥 e e' efs
-      (BaseStep : base.head_step σ.(mem) 𝓥 e None e' (expr_expr <$> efs))
+      (BaseStep : base.base_step σ.(mem) 𝓥 e None e' (expr_expr <$> efs))
       (ForkViews : Forall (eq (forkView 𝓥)) (expr_view <$> efs))
-    : head_step (mkExpr e 𝓥) σ [] (mkExpr e' 𝓥) σ efs
+    : base_step (mkExpr e 𝓥) σ [] (mkExpr e' 𝓥) σ efs
   | impure_step σ 𝓥  𝓝' 𝓥' M' 𝓢' ot 𝑚s e evt e' efs
       (NoFork : efs = [])
-      (ExprStep : base.head_step σ.(mem) 𝓥 e (Some evt) e' (expr_expr <$> efs))
+      (ExprStep : base.base_step σ.(mem) 𝓥 e (Some evt) e' (expr_expr <$> efs))
       (PStep : lbl_machine_step 𝓥 σ.(mem) σ.(sc) evt ot 𝑚s 𝓥' M' 𝓢')
       (DRFPost: drf_post σ.(na) evt ot 𝑚s 𝓝')
       (DRFPre: ∀ evt2 e2 efs2 ot2 𝑚s2 𝓥2 M2 𝓢2,
-          base.head_step σ.(mem) 𝓥 e (Some evt2) e2 (expr_expr <$> efs2) →
+          base.base_step σ.(mem) 𝓥 e (Some evt2) e2 (expr_expr <$> efs2) →
           lbl_machine_step 𝓥 σ.(mem) σ.(sc) evt2 ot2 𝑚s2 𝓥2 M2 𝓢2 →
           drf_pre σ.(na) 𝓥 σ.(mem) evt2)
-    : head_step (mkExpr e 𝓥) σ [] (mkExpr e' 𝓥') (mkGB 𝓢' 𝓝' M') efs.
-  Arguments head_step _%E _ _ _%E _ _%E.
+    : base_step (mkExpr e 𝓥) σ [] (mkExpr e' 𝓥') (mkGB 𝓢' 𝓝' M') efs.
+  Arguments base_step _%E _ _ _%E _ _%E.
 
-  Lemma head_step_tview_sqsubseteq e 𝓥 σ κs e' 𝓥' σ' ef
-    (STEP: head_step (mkExpr e 𝓥) σ κs (mkExpr e' 𝓥') σ' ef) :
+  Lemma base_step_tview_sqsubseteq e 𝓥 σ κs e' 𝓥' σ' ef
+    (STEP: base_step (mkExpr e 𝓥) σ κs (mkExpr e' 𝓥') σ' ef) :
     𝓥 ⊑ 𝓥'.
   Proof.
-    inversion STEP; first done. subst.
-    by eapply (machine_step_tview_sqsubseteq _ _ _ _ _ _ _ _ _ PStep).
+    inversion STEP ; first done. subst. by eapply machine_step_tview_sqsubseteq.
   Qed.
 
   (* Some properties of the language *)
@@ -790,17 +810,18 @@ Module nopro_lang.
   Proof. move/fmap_is_Some/fill_item_val => H. exact/fmap_is_Some. Qed.
 
   Lemma val_stuck σ1 e1 κs σ2 e2 ef :
-    head_step e1 σ1 κs e2 σ2 ef → to_val e1 = None.
+    base_step e1 σ1 κs e2 σ2 ef → to_val e1 = None.
   Proof.
-    inversion 1; subst; last inversion ExprStep;
+    inversion 1; subst;
+      last destruct select (base.base_step _ _ _ _ _ _);
       first (cbv -[base.to_val]; by erewrite val_stuck; last eassumption);
       reflexivity.
   Qed.
 
-  Lemma head_ctx_step_val Ki e σ κs e2 σ2 ef :
-    head_step (fill_item Ki e) σ κs e2 σ2 ef → is_Some (to_val e).
+  Lemma base_ctx_step_val Ki e σ κs e2 σ2 ef :
+    base_step (fill_item Ki e) σ κs e2 σ2 ef → is_Some (to_val e).
   Proof.
-    inversion 1; subst; apply fmap_is_Some; exact: head_ctx_step_val.
+    inversion 1; subst; apply fmap_is_Some; exact: base_ctx_step_val.
   Qed.
 
   Lemma fill_item_no_val_inj Ki1 Ki2 e1 e2 :
@@ -814,10 +835,10 @@ Module nopro_lang.
   (** Closed expressions *)
 
   Lemma nopro_ectxi_lang_mixin :
-    EctxiLanguageMixin of_val to_val fill_item head_step.
+    EctxiLanguageMixin of_val to_val fill_item base_step.
   Proof.
     split; eauto using to_of_val, of_to_val, val_stuck, fill_item_val,
-      fill_item_no_val_inj, head_ctx_step_val with typeclass_instances.
+      fill_item_no_val_inj, base_ctx_step_val with typeclass_instances.
   Qed.
 End nopro_lang.
 
@@ -837,8 +858,9 @@ Proof.
   intros He. apply strongly_atomic_atomic, ectx_language_atomic.
   - intros σ κs [e' 𝓥'] σ' ef. cbn. move => STEP. apply/fmap_is_Some.
     destruct e=>//=; repeat (case_match; try done);
-    inversion STEP; (inversion BaseStep || inversion ExprStep);
-    rewrite ?to_of_val; eauto.
+    inversion STEP;
+      lazymatch goal with [ X : base_step _ _ _ _ _ _ |- _] => inversion X end;
+      rewrite ?to_of_val; eauto.
   - apply ectxi_language_sub_redexes_are_values=> /= Ki [e' ?] Hfill.
     apply/fmap_is_Some. revert He. inversion Hfill as [Hfill']; subst; clear Hfill.
     destruct Ki, e'=>//=; naive_solver.
@@ -847,17 +869,17 @@ Qed.
 Lemma fill_base_nopro (K : list nopro_lang.ectx_item) e 𝓥 :
   mkExpr (fill K e) 𝓥 = ectxi_language.fill K (mkExpr e 𝓥).
 Proof.
-  revert e. induction K; intros ?; [done|apply IHK].
+  revert e. induction K as [|?? IHK]; intros ?; [done|apply IHK].
 Qed.
 
 Section Progress.
   (** Lemmas for progress *)
-  Lemma alloc_fresh_head_step n σ 𝓥
+  Lemma alloc_fresh_base_step n σ 𝓥
     (CLOSED: 𝓥 ∈ σ.(mem)):
     let l := (fresh_block σ.(mem), 0) in
     0 < n →
-    ∃ σ' 𝓥', nopro_lang.head_step (mkExpr (Alloc $ Lit n) 𝓥) σ []
-                                  (mkExpr (Lit $ LitLoc l) 𝓥') σ' [].
+    ∃ σ' 𝓥', nopro_lang.base_step (mkExpr (Alloc $ Lit n) 𝓥) σ []
+                                  (mkExpr (Lit $ LitLoc $ TLoc (Some l) 0%Z) 𝓥') σ' [].
   Proof.
     intros l Hn.
     have ALLOC : alloc σ.(mem) (Pos.to_nat $ Z.to_pos n) l.
@@ -868,7 +890,7 @@ Section Progress.
     inversion STEP'. constructor.
   Qed.
 
-  Lemma dealloc_head_step (n: nat) (l: loc) σ 𝓥
+  Lemma dealloc_base_step (n: nat) (l: loc) σ 𝓥
     (NEMP: ∀ n', (n' < n)%nat → σ.(mem) !!c (l >> n') ≠ ∅)
     (NAR: ∀ n', (n' < n)%nat
             → σ.(na) !! (l >> n') ⊑ 𝓥.(cur) !! (l >> n'))
@@ -880,10 +902,10 @@ Section Progress.
     (AINV: alloc_inv σ.(mem)) (CLOSED: 𝓥 ∈ σ.(mem)) :
     (0 < n)%nat →
     ∃ σ' 𝓥',
-    nopro_lang.head_step (mkExpr (Free (Lit n) (Lit l)) 𝓥) σ []
+    nopro_lang.base_step (mkExpr (Free (Lit n) (Lit l)) 𝓥) σ []
                          (mkExpr (Lit LitPoison) 𝓥') σ' [].
   Proof.
-    move => /Nat.neq_0_lt_0 /Nat.neq_sym LT0.
+    move => /Nat.neq_0_lt_0 Lt0.
     have DEALLOC : dealloc σ.(mem) n l.
     { constructor; [lia|..|done]=> ? Lt. specialize (ALLOC _ Lt). apply BLK in Lt.
       apply elem_of_difference. split; first done.
@@ -899,7 +921,7 @@ Section Progress.
   Qed.
 
   (* Reading doesn't need initialization, thus can return poison *)
-  Lemma read_head_step l o σ 𝓥
+  Lemma read_base_step l o σ 𝓥
     (CLOSED: 𝓥 ∈ σ.(mem)) (WFM: Wf σ.(mem))
     (AINV: alloc_inv σ.(mem)) (ALLOC: allocated l σ.(mem))
     (NE: σ.(mem) !!c l ≠ ∅) :
@@ -910,7 +932,7 @@ Section Progress.
       (∀ 𝑚', 𝑚' ∈ σ.(mem) → mloc 𝑚' = l → Some (mto 𝑚') ⊑ ot !!w l) ∧
       σ.(na) !!aw l ⊑ 𝓥.(cur) !!aw l) →
     ∃ σ' 𝓥' v,
-      nopro_lang.head_step (mkExpr (Read o (Lit $ LitLoc l)) 𝓥) σ []
+      nopro_lang.base_step (mkExpr (Read o (Lit $ LitLoc $ TLoc (Some l) 0%Z)) 𝓥) σ []
                            (nopro_lang.of_val (mkVal v 𝓥')) σ' [].
   Proof.
     move => otl NA RNA.
@@ -921,14 +943,15 @@ Section Progress.
     econstructor 2; [by econstructor| | |by constructor|..].
     - constructor.
       destruct v eqn:Eqv; [apply memval_val_AVal| |apply memval_val_VVal].
-      inversion RS. subst. inversion READ. simpl in *.
+      inversion RS. subst.
+      destruct select (read_step _ _ _ _ _ _) as [? IN].
       by specialize (ALLOC _ _ IN).
     - done.
     - clear DRF RS ISVAL. move => evt2 e2 efs2 ots 𝑚s2 𝓥2 M2 𝓢2 STEP' MSTEP'.
       inversion STEP'. by constructor.
   Qed.
 
-  Lemma write_head_step l e v o σ 𝓥
+  Lemma write_base_step l e v o σ 𝓥
     (CLOSED: 𝓥 ∈ σ.(mem))
     (AINV: alloc_inv σ.(mem))
     (ALLOC: allocated l σ.(mem))
@@ -943,7 +966,7 @@ Section Progress.
        σ.(na) !!aw l ⊑ ot !!aw l ∧
        σ.(na) !!ar l ⊑ ot !!ar l) →
     ∃ σ' 𝓥',
-      nopro_lang.head_step (mkExpr (Write o (base .Lit $ LitLoc l) e) 𝓥) σ []
+      nopro_lang.base_step (mkExpr (Write o (base .Lit $ LitLoc $ TLoc (Some l) 0%Z) e) 𝓥) σ []
                            (mkExpr (Lit LitPoison) 𝓥') σ' [].
   Proof.
     move => otl NAR NA NAW.
@@ -957,7 +980,7 @@ Section Progress.
   Qed.
 
   (* Update requires allocated and non-UB for all possible comparisons *)
-  Lemma update_head_step l er ew vr (vw: val) orf or ow σ 𝓥
+  Lemma update_base_step l er ew vr (vw: val) orf or ow σ 𝓥
     (WFM: Wf σ.(mem)) (CLOSED: 𝓥 ∈ σ.(mem))
     (AINV: alloc_inv σ.(mem))
     (ALLOC: allocated l σ.(mem)) (NE: σ.(mem) !!c l ≠ ∅)
@@ -975,7 +998,7 @@ Section Progress.
     (∀ (t: time) (m: baseMessage), σ.(mem) !! (l,t) = Some m → ot !!w l ⊑ Some t
       → ∃ v, memval_val_rel m.(mval) (LitV v) ∧ lit_comparable vr v) →
     ∃ σ' 𝓥' b,
-      nopro_lang.head_step (mkExpr (CAS (Lit $ LitLoc l) er ew orf or ow) 𝓥) σ []
+      nopro_lang.base_step (mkExpr (CAS (Lit $ LitLoc $ TLoc (Some l) 0%Z) er ew orf or ow) 𝓥) σ []
                            (mkExpr (Lit b) 𝓥') σ' [].
   Proof.
     move => NAR ot NA INIT NUB.
@@ -990,36 +1013,43 @@ Section Progress.
       inversion REL. subst. inversion COMP.
     - exists (mkGB σ.(sc) 𝓝' M'), 𝓥', false.
       econstructor 2;  [done| |done|by constructor|..].
-      + inversion READ. inversion READ0. inversion READ1. simpl in *. subst.
+      + inversion READ.
+        rename select (mval (mbase _) = VVal v) into EqV.
+        destruct select (read_step _ _ _ _ _ _) as [[PLN] IN]. subst.
         destruct (NUB _ _ IN PLN) as [v0 [REL Comp0]].
-        inversion REL; subst; [|by inversion Comp0].
-        eapply CasFailS; [eauto..| |done]. rewrite H1 in H0. inversion H0. subst.
+        inversion REL as [? EqV'|]; subst; [|by inversion Comp0].
+        eapply CasFailS; [eauto..| |done]. rewrite EqV in EqV'.
+        inversion EqV'. subst.
         inversion Comp0; subst; constructor; clear -NEQ; naive_solver.
       + clear READ DRFP NEQ NUB.
         move => evt2 e2 efs2 ots 𝑚s2 𝓥2 M2 𝓢2 STEP' MSTEP'. inversion STEP'.
         * subst. simplify_eq. constructor. clear - DRFR RLXR.
-          inversion DRFR; subst. inversion DRFR0.
+          inversion DRFR; subst.
+          destruct select (drf_pre_read _ _ _ _ _).
           constructor; [done|]. by rewrite (decide_True _ _ RLXR).
         * subst. simplify_eq. clear -DRFR. inversion DRFR; subst.
           by constructor.
     - exists (mkGB σ.(sc) 𝓝' M'), 𝓥', true. subst l.
       econstructor 2; [done| |done|by constructor|..].
-      + inversion UPDATE. inversion READ. inversion READ0.
-        simpl in *. subst. rewrite -SAME in NUB.
+      + inversion UPDATE.
+        destruct select (read_step _ _ _ _ _ _) as [[PLN] IN]. subst.
+        lazymatch goal with [ X : mloc _ = mloc 𝑚 |- _] => rewrite -X in NUB end.
         destruct (NUB _ _ IN PLN) as [v0 [Eq0 Comp0]].
-        rewrite ISV1 in Eq0. inversion Eq0. subst v0.
+        lazymatch goal with [ X : mval (mbase _) = VVal (LitV vr) |- _] =>
+          rewrite X in Eq0 end. inversion Eq0. subst v0.
         eapply CasSucS; [eauto..|inversion Comp0; constructor|done].
       + clear UPDATE DRFP.
         move => evt2 e2 efs2 ots 𝑚s2 𝓥2 M2 𝓢2 STEP' MSTEP'. inversion STEP'.
         * subst. simplify_eq. constructor. clear - DRFR RLXR.
-          inversion DRFR; subst. inversion DRFR0.
+          inversion DRFR; subst.
+          destruct select (drf_pre_read _ _ _ _ _).
           constructor; [done|]. by rewrite (decide_True _ _ RLXR).
         * subst. simplify_eq. clear -DRFR. inversion DRFR; subst.
           by constructor.
   Qed.
 
-  Lemma acq_fence_head_step σ 𝓥 :
-    ∃ σ' 𝓥', nopro_lang.head_step (mkExpr FenceAcq 𝓥) σ []
+  Lemma acq_fence_base_step σ 𝓥 :
+    ∃ σ' 𝓥', nopro_lang.base_step (mkExpr FenceAcq 𝓥) σ []
                                   (mkExpr (Lit LitPoison) 𝓥') σ' [].
   Proof.
     do 2 eexists. econstructor 2;
@@ -1027,8 +1057,8 @@ Section Progress.
     move => ???????? STEP _. inversion STEP. constructor.
   Qed.
 
-  Lemma rel_fence_head_step σ 𝓥 :
-    ∃ σ' 𝓥', nopro_lang.head_step (mkExpr FenceRel 𝓥) σ []
+  Lemma rel_fence_base_step σ 𝓥 :
+    ∃ σ' 𝓥', nopro_lang.base_step (mkExpr FenceRel 𝓥) σ []
                                   (mkExpr (Lit LitPoison) 𝓥') σ' [].
   Proof.
     do 2 eexists. econstructor 2;
@@ -1036,8 +1066,8 @@ Section Progress.
     move => ???????? STEP _. inversion STEP. constructor.
   Qed.
 
-  Lemma sc_fence_head_step σ 𝓥 :
-    ∃ σ' 𝓥', nopro_lang.head_step (mkExpr FenceSC 𝓥) σ []
+  Lemma sc_fence_base_step σ 𝓥 :
+    ∃ σ' 𝓥', nopro_lang.base_step (mkExpr FenceSC 𝓥) σ []
                                   (mkExpr (Lit LitPoison) 𝓥') σ' [].
   Proof.
     do 2 eexists. econstructor 2;
@@ -1045,8 +1075,8 @@ Section Progress.
     move => ???????? STEP _. inversion STEP. constructor.
   Qed.
 
-  Lemma fork_head_step e σ 𝓥:
-    ∃ σ' 𝓥', nopro_lang.head_step (mkExpr (Fork e) 𝓥) σ []
+  Lemma fork_base_step e σ 𝓥:
+    ∃ σ' 𝓥', nopro_lang.base_step (mkExpr (Fork e) 𝓥) σ []
                                   (mkExpr (Lit LitPoison) 𝓥) σ' [mkExpr e 𝓥'].
   Proof. by repeat econstructor. Qed.
 End Progress.

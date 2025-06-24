@@ -6,10 +6,11 @@ Require Import stdpp.options.
 (** Classes for locations *)
 
 Class LocFacts (loc: Type) := {
-  loc_inhab :> Inhabited loc;
-  loc_eqdec :> EqDecision loc;
-  loc_count :> Countable loc;
+  loc_inhab : Inhabited loc;
+  loc_eqdec : EqDecision loc;
+  loc_count : Countable loc;
 }.
+#[global] Existing Instances loc_inhab loc_eqdec loc_count.
 (* The next line is commented out to avoid TC divergence in lambda-rust-weak. *)
 (* Hint Mode LocFacts ! : typeclass_instances. *)
 
@@ -27,11 +28,12 @@ Notation "( l >>)" := (shift l) (only parsing) : stdpp_scope.
 Arguments shift : simpl never.
 
 Class StateFacts (loc state: Type) `{!LocFacts loc} := {
-  state_dom :> Dom state (gset loc);
-  state_wf :> Wellformed state;
+  state_dom : Dom state (gset loc);
+  state_wf : Wellformed state;
   state_dealloc : state → gset loc;
   state_dealloc_sub σ : state_dealloc σ ⊆ dom σ;
 }.
+#[global] Existing Instances state_dom state_wf.
 Arguments StateFacts _ _ {_}.
 (* Hint Mode StateFacts ! ! : typeclass_instances. *)
 
@@ -63,21 +65,14 @@ Proof. esplit; apply _. Qed.
 Global Program Instance pos_loc_shift : Shift positive
   := {| shift := λ p z, Z.to_pos (Zpos p + Z.of_nat z) |}.
 Next Obligation. move => l n1 n2 H. apply Z2Pos.inj in H; lia. Defined.
-Next Obligation. intros. simpl. f_equal. rewrite Z2Pos.id; lia. Defined.
+Next Obligation. intros. simpl. lia. Defined.
 Next Obligation. done. Defined.
 
 Global Instance pos_ge_transitive : Transitive Pos.ge.
-Proof.
-  move => ???/Pos.ge_le? /Pos.ge_le?. apply Pos.le_ge. by etrans.
-Qed.
+Proof. move => ???/Pos.ge_le? /Pos.ge_le?. lia. Qed.
 
 Global Instance pos_ge_total : Total Pos.ge.
-Proof.
-  move => x y.
-  case (decide (x ≤ y)%positive) => [?|].
-  - right. by apply Pos.le_ge.
-  - rewrite <- Pos.lt_nle. left. by apply Pos.le_ge, Pos.lt_le_incl.
-Qed.
+Proof. move => x y. lia. Qed.
 
 Section LocPos.
   Context `{!StateFacts positive state}.
@@ -114,8 +109,7 @@ Section LocPos.
       assert (HS := StronglySorted_merge_sort Pos.ge (elements (dom σ))).
       rewrite HEq in HS.
       inversion HS as [|?? SS FA]. subst.
-      rewrite -> Forall_forall in FA. apply FA in InL.
-      apply Pos.ge_le in InL. by apply Pos.lt_succ_r.
+      rewrite -> Forall_forall in FA. apply FA in InL. lia.
   Qed.
 
   Lemma is_fresh_pos_block σ (n : nat) :
@@ -137,10 +131,9 @@ Section LocPos.
   Global Program Instance pos_allocator : Allocator positive state :=
     {| alloc := pos_alloc;
      dealloc := pos_dealloc; |}.
-  Next Obligation. intros ??? ALL. inversion ALL. by apply NEW. Qed.
+  Next Obligation. intros ??? ALL. by inversion ALL. Qed.
   Next Obligation.
-    intros ??? DEL ? Lt. inversion DEL. subst. apply Nat.lt_1_r in Lt. subst.
-    by apply ALLOC.
+    intros ??? DEL ? Lt. inversion DEL. subst. apply Nat.lt_1_r in Lt. by subst.
   Qed.
 End LocPos.
 
@@ -167,7 +160,7 @@ Lemma shift_lblock_0 l : l >> 0 = l.
 Proof. apply shift_0. Qed.
 
 Global Instance shift_lblock_inj l : Inj (=) (=) (l >>).
-Proof. destruct l as [b o]; intros n n' [=?]; lia. Qed.
+Proof. destruct l as [b o]; move => n n' []; lia. Qed.
 
 Lemma shift_lblock l n : (l >> n).1 = l.1.
 Proof. done. Qed.
@@ -217,6 +210,30 @@ Section LocBlock.
   Global Program Instance lblock_allocator : Allocator lblock state :=
     {| alloc := lblock_alloc;
       dealloc := lblock_dealloc; |}.
-    Next Obligation. intros ??? Hl ??. inversion Hl. by apply MAX. Qed.
-    Next Obligation. intros ??? Hl ??. inversion Hl. by apply ALLOC. Qed.
+    Next Obligation. intros ??? [? MAX] ??. by apply MAX. Qed.
+    Next Obligation. intros ??? [? ALLOC ?] ??. by apply ALLOC. Qed.
 End LocBlock.
+
+(* Tagged locations *)
+
+Record tagged_loc := TLoc {
+  tloc_oloc : option lblock;
+  tloc_tag : Z;
+}.
+
+Notation "l &ₜ t" := (TLoc l t%Z) (at level 12) : stdpp_scope.
+
+Global Instance tagged_loc_dec_eq : EqDecision tagged_loc.
+Proof. solve_decision. Qed.
+
+Global Instance tagged_loc_countable : Countable tagged_loc.
+Proof.
+  refine (inj_countable'
+    (λ tloc, (tloc.(tloc_oloc), tloc.(tloc_tag)))
+    (λ '(oloc, tag), TLoc oloc tag) _); by intros [].
+Qed.
+
+Definition loc_to_tagged_loc l : tagged_loc := (Some l) &ₜ 0.
+
+Global Instance loc_to_tagged_loc_inj : Inj (=) (=) loc_to_tagged_loc.
+Proof. intros [] []; simpl; naive_solver. Qed.

@@ -139,7 +139,7 @@ Proof.
   iApply big_sepL_fupd.
   rewrite -2!fmap_S_seq -list_fmap_compose big_sepL_fmap.
   iApply (big_sepL_mono with "OL").
-  iIntros (? i H) "ol".
+  iIntros (k i H) "ol".
   apply lookup_seq in H as [H1 H2]. simpl in H1. subst k.
   rewrite (_: (S ∘ S) i = b + i `mod` Ns)%nat.
   - iApply (escrow_alloc with "[ol]"); [done|].
@@ -170,10 +170,7 @@ Proof.
       as (γ) "Toks"; [done|].
   iDestruct (pToks_cToks_split with "Toks") as "(Prod & Cons)".
 
-  rewrite (_ : Z.to_nat (Ns + b) = S $ S $ Z.to_nat Ns); last first.
-    { rewrite Z2Nat.inj_add; [|lia..].
-      rewrite (_: Z.to_nat 2 = 2%nat); last auto. lia. }
-
+  rewrite (_ : Z.to_nat (Ns + b) = S $ S $ Z.to_nat Ns); [|lia].
   rewrite own_loc_na_vec_repeat 2!big_sepL_cons.
   iDestruct "oLs" as "(owi & ori & oLs)". rewrite -(Nat2Z.id 2).
   iPoseProof (cb_escrows_list_alloc Ns γ with "oLs") as "oLs"; [lia|].
@@ -188,8 +185,7 @@ Proof.
   { iIntros (t1 γ1) "!>". iSplit.
     - iPureIntro. by exists 0.
     - iIntros (i Lt). iApply (big_sepL_elem_of with "oLs").
-      apply elem_of_list_In, in_seq. split; [lia|].
-      rewrite Nat2Z.inj_lt Nat2Z.inj_add Z2Nat.id; lia. }
+      apply elem_of_list_In, in_seq. lia. }
 
   iApply wp_fupd.
 
@@ -302,7 +298,7 @@ Proof.
       apply bool_decide_eq_false in Eqr. apply Eqr.
       move : Eqi. rewrite -Nat2Z.inj_add -(Nat2Z.inj_add _ 1).
       intros ->%Nat2Z.inj. f_equal.
-      rewrite -{1}(Nat.mul_1_l Ns) Nat.mod_add; [done|lia].
+      by rewrite -{1}(Nat.mul_1_l Ns) Nat.Div0.mod_add.
     + by iExists _, _, _.
     + by iExists _, _, _.
     + rewrite Nat.add_1_r. by iFrame "pToks".
@@ -373,7 +369,7 @@ Proof.
   { rewrite Nat2Z.id (_: loc_at Ns q (j + Ns) = loc_at Ns q j).
     - iExists #v. by iFrame "oL".
     - rewrite /loc_at. do 2 f_equal.
-      rewrite -{1}(Nat.mul_1_l Ns) Nat.mod_add; [done|lia]. }
+      by rewrite -{1}(Nat.mul_1_l Ns) Nat.Div0.mod_add. }
 
   wp_op. wp_op. wp_op.
   rewrite -(Nat2Z.inj_add _ 1) -Nat2Z.inj_mod Nat.add_mod_idemp_l; [|lia].

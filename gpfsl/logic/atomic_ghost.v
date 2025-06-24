@@ -54,7 +54,7 @@ Implicit Types (P Q R : vProp).
           -?Some_op -?frac_auth_frag_op -?pair_op
           ?histBase_idemp ?agree_idemp ?left_id ?right_id.
 #[local] Ltac intro_own_valid :=
-  apply bi.wand_intro_r; rewrite_own_op; rewrite own_valid.
+  apply bi.entails_wand, bi.wand_intro_r; rewrite_own_op; rewrite own_valid.
 
 Lemma at_full_auth_unfold γ ζ tx Va :
   at_auth γ ζ tx Va ⊣⊢
@@ -110,7 +110,7 @@ Lemma at_exclusive_write_update γ t t':
   at_auth_exclusive_write γ t -∗ at_exclusive_write γ t 1%Qp
   ==∗ at_auth_exclusive_write γ t' ∗ at_exclusive_write γ t' 1%Qp.
 Proof.
-  apply bi.wand_intro_r. rewrite_own_op.
+  apply bi.entails_wand, bi.wand_intro_r. rewrite_own_op.
   apply own_update. apply prod_update; [done|]. apply prod_update; [|done].
   by apply frac_auth_update_1.
 Qed.
@@ -174,14 +174,14 @@ Proof. iIntros "(AW & EX & NA)". by iApply at_auth_writer_exact. Qed.
 Lemma at_writer_base_update γ ζ ζ' (Sub: ζ ⊆ ζ'):
   at_writer_base γ ζ 1 ==∗ at_writer_base γ ζ' 1.
 Proof.
-  apply own_update, prod_update; simpl; [|done].
+  apply bi.entails_wand, own_update, prod_update; simpl; [|done].
   by apply auth_update, toHistBase_local_update.
 Qed.
 Lemma at_writer_update γ ζ ζ' (Sub: ζ ⊆ ζ'):
   at_auth_writer γ ζ -∗ at_writer γ ζ ==∗ at_auth_writer γ ζ' ∗ at_writer γ ζ'.
 Proof.
-  apply bi.wand_intro_r. rewrite -!fractional Qp.quarter_three_quarter.
-  by apply at_writer_base_update.
+  apply bi.entails_wand, bi.wand_intro_r. rewrite -!fractional Qp.quarter_three_quarter.
+  by apply bi.wand_entails, at_writer_base_update.
 Qed.
 Lemma at_writer_update' γ ζ0 ζ ζ' (Sub: ζ ⊆ ζ'):
   at_auth_writer γ ζ0 -∗ at_writer γ ζ ==∗ at_auth_writer γ ζ' ∗ at_writer γ ζ'.
@@ -215,7 +215,7 @@ Proof. iIntros "[? _]". by iApply at_auth_writer_latest. Qed.
 Lemma at_reader_extract γ ζ1 ζ2 (Sub: ζ2 ⊆ ζ1) :
   at_reader γ ζ1 -∗ at_reader γ ζ2.
 Proof.
-  apply own_mono, prod_included. split; [|done].
+  apply bi.entails_wand, own_mono, prod_included. split; [|done].
   by apply auth_frag_mono, toHistBase_included.
 Qed.
 
@@ -237,14 +237,14 @@ Proof.
 Qed.
 
 Lemma at_writer_base_fork_at_reader γ q ζ :
-  at_writer_base γ ζ q -∗ at_reader γ ζ.
+  at_writer_base γ ζ q ⊢ at_reader γ ζ.
 Proof. by iIntros "[_ $]". Qed.
 Lemma at_writer_base_fork_at_reader_sub γ q ζ ζ' (Sub: ζ' ⊆ ζ):
-  at_writer_base γ ζ q -∗ at_reader γ ζ'.
-Proof. rewrite at_writer_base_fork_at_reader. by apply at_reader_extract. Qed.
+  at_writer_base γ ζ q ⊢ at_reader γ ζ'.
+Proof. rewrite at_writer_base_fork_at_reader. by apply bi.wand_entails, at_reader_extract. Qed.
 Lemma at_writer_base_fork_at_reader_singleton γ q ζ t vV
   (HL: ζ !! t = Some vV):
-  at_writer_base γ ζ q -∗ at_reader γ {[t:= vV]}.
+  at_writer_base γ ζ q ⊢ at_reader γ {[t:= vV]}.
 Proof. by apply at_writer_base_fork_at_reader_sub, map_singleton_subseteq_l. Qed.
 Lemma at_writer_base_at_reader_singleton_sub γ q ζ t vV:
   at_writer_base γ ζ q -∗ at_reader γ {[t := vV]} -∗ ⌜ζ !! t = Some vV⌝.
@@ -254,27 +254,27 @@ Proof.
   by case lookup eqn:Eq => [/=->|//].
 Qed.
 
-Lemma at_writer_fork_at_reader γ ζ : at_writer γ ζ -∗ at_reader γ ζ.
+Lemma at_writer_fork_at_reader γ ζ : at_writer γ ζ ⊢ at_reader γ ζ.
 Proof. by apply at_writer_base_fork_at_reader. Qed.
 Lemma at_writer_fork_at_reader_sub γ ζ ζ' (Sub: ζ' ⊆ ζ):
-  at_writer γ ζ -∗ at_reader γ ζ'.
+  at_writer γ ζ ⊢ at_reader γ ζ'.
 Proof. by apply at_writer_base_fork_at_reader_sub. Qed.
 Lemma at_writer_fork_at_reader_singleton γ ζ t vV (HL: ζ !! t = Some vV):
-  at_writer γ ζ -∗ at_reader γ {[t:= vV]}.
+  at_writer γ ζ ⊢ at_reader γ {[t:= vV]}.
 Proof. by apply at_writer_base_fork_at_reader_singleton. Qed.
 Lemma at_writer_at_reader_singleton_sub γ ζ t vV:
   at_writer γ ζ -∗ at_reader γ {[t := vV]} -∗ ⌜ζ !! t = Some vV⌝.
 Proof. by apply at_writer_base_at_reader_singleton_sub. Qed.
 
 Lemma at_auth_writer_fork_at_reader γ ζ :
-  at_auth_writer γ ζ -∗ at_reader γ ζ.
+  at_auth_writer γ ζ ⊢ at_reader γ ζ.
 Proof. by apply at_writer_base_fork_at_reader. Qed.
 Lemma at_auth_writer_fork_at_reader_sub γ ζ ζ' (Sub: ζ' ⊆ ζ) :
-  at_auth_writer γ ζ -∗ at_reader γ ζ'.
+  at_auth_writer γ ζ ⊢ at_reader γ ζ'.
 Proof. by apply at_writer_base_fork_at_reader_sub. Qed.
 Lemma at_auth_writer_fork_at_reader_singleton γ ζ t vV
   (HL: ζ !! t = Some vV) :
-  at_auth_writer γ ζ -∗ at_reader γ {[t:= vV]}.
+  at_auth_writer γ ζ ⊢ at_reader γ {[t:= vV]}.
 Proof. by apply at_writer_base_fork_at_reader_singleton. Qed.
 Lemma at_auth_writer_at_reader_singleton_sub γ ζ t vV :
   at_auth_writer γ ζ -∗ at_reader γ {[t := vV]} -∗ ⌜ζ !! t = Some vV⌝.

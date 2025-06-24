@@ -166,7 +166,7 @@ Qed.
 Lemma enqueue_spsc_spec :
   enqueue_spsc_spec' wq.(enqueue) Producer SPSCInv.
 Proof.
-  intros ????????????.
+  intros N DJSJ q tid γg γed G1 M es1 V v POSv.
   iIntros "#⊒V P" (Φ) "AU".
   iDestruct "P" as "(#QL & ◯e & _ & %SEEN_ENQ)".
 
@@ -181,7 +181,7 @@ Proof.
 
   iAaccIntro with "QI".
   { iFrame. iIntros "QI !>". iSplitL "QI"; [|by auto].
-    iNext. iExists _. iFrame "QI". done. }
+    iNext. iExists _. iFrame. done. }
   iIntros (V' G' enqId enq Venq M') "(QI & #⊒V' & #QL' & %F)".
   iDestruct (QueueInv_QueueConsistent with "QI") as "#>%QC'".
   rewrite /is_enqueue in F.
@@ -199,10 +199,10 @@ Proof.
   have PROD'' : Produced G' (es ++ [enqId]).
   { constructor.
     - intros ?? [Ei0|[-> <-]]%lookup_app_1.
-      + destruct PROD'. apply (ENQS _ _ Ei0).
+      + destruct PROD' as [ENQS]. apply (ENQS _ _ Ei0).
       + exists eV, v. rewrite EsG' HenqId. split; [by apply lookup_app_1_eq|done].
-    - destruct PROD'.
-      intros ????? [Ei1|[-> <-]]%lookup_app_1 [Ei2|[-> <-]]%lookup_app_1 ? ?.
+    - destruct PROD' as [ENQS ENQ_SEQ].
+      intros i1 i2 e1 e2 eV2 [Ei1|[-> <-]]%lookup_app_1 [Ei2|[-> <-]]%lookup_app_1 EV2 SEQ.
       + by eapply (ENQ_SEQ i1 i2).
       + rewrite HenqId EsG' in EV2. apply lookup_last_Some_2 in EV2 as ->.
         subst eV. simpl.
@@ -241,7 +241,7 @@ Qed.
 Lemma dequeue_spsc_spec :
   dequeue_spsc_spec' wq.(dequeue) Consumer SPSCInv.
 Proof.
-  intros ???????????.
+  intros N DISJ q tid γg γed G1 M ds1 V i.
   iIntros "#⊒V C" (Φ) "AU".
   iDestruct "C" as "(#QL & ◯d & _ & %SEEN_DEQ)".
 
@@ -256,7 +256,7 @@ Proof.
 
   iAaccIntro with "QI".
   { iFrame. iIntros "QI !>". iSplitL "QI"; [|by auto].
-    iNext. iExists _. iFrame "QI". done. }
+    iNext. iExists _. iFrame. done. }
   iIntros (v V' G' enqId deqId enq deq Vdeq M') "(QI & #⊒V' & #QL' & %F)".
   set (dV := mkGraphEvent deq Vdeq M') in *.
   iDestruct (QueueInv_QueueConsistent with "QI") as "#>%QC'".
@@ -286,13 +286,14 @@ Proof.
         rewrite (assoc app ds) (assoc app es). by f_equiv.
       - apply (matches_stable _ G' _ _ SubGG' ComG' MATCH).
       - constructor. intros ?? [Xi0|[-> <-]]%lookup_app_1.
-        + destruct EMP'. apply (EMPS _ _ Xi0).
+        + destruct EMP' as [EMPS]. apply (EMPS _ _ Xi0).
         + by eexists. }
     { (* Consumer *) iFrame "∗#". iPureIntro. done. }
     iPureIntro. do 5 (split; [done|]). left. split_and!; [done..|].
     (* I must've dequeued all enqueues that I have seen. *)
-    intros ?? Ei' SEEN.
-    destruct PROD'. specialize (ENQS _ _ Ei') as (eV' & v' & HeV' & Henq').
+    intros i' enqId' Ei' SEEN.
+    destruct PROD' as [ENQS ENQ_SEQ].
+    specialize (ENQS _ _ Ei') as (eV' & v' & HeV' & Henq').
     specialize (bsq_cons_non_empty _ QC' _ _ HdV ltac:(done) _ _ _ HeV' ltac:(done) SEEN) as (deqId' & Com' & _).
     exists deqId'. apply (MATCH i' deqId').
     exists enqId'. split; [done|]. rewrite -ComG' //. }
@@ -309,8 +310,9 @@ Proof.
     move: (lookup_xo _ _ LTenqId) => /(elem_of_list_lookup_2 _ _ _).
     rewrite PERM => /elem_of_app [|/elem_of_app [|]] /(elem_of_list_lookup_1 _ _) [im Eim].
     - by exists im.
-    - destruct CONS. specialize (DEQS _ _ Eim) as (?&?&?&?). congruence.
-    - destruct EMP. specialize (EMPS _ _ Eim) as (?&?&?). congruence. }
+    - destruct CONS as [DEQS DEQ_SEQ].
+      specialize (DEQS _ _ Eim) as (?&?&?&?). congruence.
+    - destruct EMP as [EMPS]. specialize (EMPS _ _ Eim) as (?&?&?). congruence. }
 
   (* the matching enqueue is not matched with earlier dequeue *)
   have LEiim : i ≤ im.
@@ -347,7 +349,7 @@ Proof.
       - by apply LTall.
       - rewrite EsG' app_length /=. lia. }
     have [v_e_i ENQ_e_i] : ∃ v_e_i, e_iV.(ge_event) = Enq v_e_i.
-    { destruct PROD'. specialize (ENQS _ _ Ei) as (?&?& He_iV' &?).
+    { destruct PROD' as [ENQS]. specialize (ENQS _ _ Ei) as (?&?& He_iV' &?).
       rewrite He_iV in He_iV'. injection He_iV' as <-. by eexists. }
     case (decide (e_i = enqId)) as [->|NE].
     { destruct PROD. specialize (NoDup_lookup _ _ _ _ NODUPes Eim Ei). lia. }
@@ -358,7 +360,7 @@ Proof.
        d_j </- d_i *)
     refine (_ (bsq_cons_FIFO_b _ QC' e_i e_iV v_e_i enqId deqId eV ltac:(done) ltac:(done) ltac:(done) _ _)); cycle 1.
     { eapply prefix_lookup_Some; [done|by eexists]. }
-    { (* (e_i, enqId) ∈ eco *) destruct PROD. by eapply (ENQ_SEQ i im). }
+    { (* (e_i, enqId) ∈ eco *) destruct PROD as [? ENQ_SEQ]. by eapply (ENQ_SEQ i im). }
     intros (d_j & Com_ij & NOeco_ij).
     move: (gcons_com_included _ _ Com_ij) => /= [_] /lookup_lt_is_Some [d_jV Hd_jV].
     specialize (NOeco_ij _ Hd_jV NE).
@@ -372,9 +374,9 @@ Proof.
     { apply lookup_lt_Some in Hd_jV as LTd_j.
       move: (lookup_xo _ _ LTd_j) => /(elem_of_list_lookup_2 _ _ _).
       rewrite PERM => /elem_of_app [|/elem_of_app [|]] /(elem_of_list_lookup_1 _ _) [j Dj].
-      - destruct PROD. specialize (ENQS _ _ Dj) as (?&?&?&?). congruence.
+      - destruct PROD as [ENQS]. specialize (ENQS _ _ Dj) as (?&?&?&?). congruence.
       - by exists j.
-      - destruct EMP. specialize (EMPS _ _ Dj) as (?&?&?). congruence. }
+      - destruct EMP as [EMPS]. specialize (EMPS _ _ Dj) as (?&?&?). congruence. }
 
     (* ∃ e_j, es !! j = Some e_j ∧ (e_j, d_j) ∈ com ∵ matches *)
     move: (MATCH j d_j) => /iffLR /(_ Dj) [e_j][Ej Com_jj].
@@ -394,11 +396,11 @@ Proof.
   have CONS'' : Consumed G' (ds ++ [deqId]).
   { constructor.
     - intros ?? [Di0|[-> <-]]%lookup_app_1.
-      + destruct CONS'. apply (DEQS _ _ Di0).
+      + destruct CONS' as [DEQS]. apply (DEQS _ _ Di0).
       + eexists _,v. rewrite EsG'. subst deqId dV i.
         split; [apply lookup_app_1_eq|done].
-    - destruct CONS'.
-      intros ????? [Ei1|[-> <-]]%lookup_app_1 [Ei2|[-> <-]]%lookup_app_1 ? ?.
+    - destruct CONS' as [DEQS DEQ_SEQ].
+      intros i1 i2 e1 e2 eV2 [Ei1|[-> <-]]%lookup_app_1 [Ei2|[-> <-]]%lookup_app_1 EV2 SEQ.
       + by eapply (DEQ_SEQ i1 i2).
       + rewrite HdeqId EsG' in EV2. apply lookup_last_Some_2 in EV2 as ->.
         subst dV. simpl.

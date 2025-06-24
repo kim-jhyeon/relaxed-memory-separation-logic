@@ -132,7 +132,7 @@ Record QueueProps Q G T η s D L : Prop := mkQueueProps {
 (** The state of the Head pointer *)
 (* History of Head is a contiguous list of writes, because Head is CAS-only *)
 Definition toHeadHist' (start : time) (LV : list (loc * view)) : absHist :=
-  map_seqP start ((λ lv, (#(LitLoc lv.1),lv.2)) <$> LV).
+  map_seqP start ((λ (lv : (loc * view)), (#(LitLoc lv.1),lv.2)) <$> LV).
 Definition toHeadHist (start : time) D (Vs : list view) : absHist :=
   toHeadHist' start (zip (snd <$> D) Vs).
 
@@ -238,7 +238,7 @@ Qed.
 Lemma next_nodes_lookup_None L i :
   next_nodes L !! i = Some None → (0 < length L)%nat ∧ i = (length L - 1)%nat.
 Proof.
-  rewrite /next_nodes. destruct L; [done|].
+  rewrite /next_nodes. destruct L as [|i' L]; [done|].
   rewrite /= Nat.sub_0_r. intros Eqi. split; [lia|].
   move : (lookup_lt_Some _ _ _ Eqi).
   rewrite app_length /= fmap_length Nat.add_1_r => /Nat.lt_succ_r Lti.
@@ -289,7 +289,7 @@ Lemma infos_dequeue ηs s D L η n :
   infos !! lenD = Some (Some (η, n), false) ∧
   infos' = <[lenD:=(Some (η, n), true)]> infos.
 Proof.
-  intros.
+  intros CL lenD lenL lenD' lenL' infos infos' EqL.
   have EqLD' : (lenD' + lenL' = lenD + lenL)%nat.
   { rewrite /lenD' /lenL' /lenD /lenL app_length /=. clear.
     by rewrite Nat.add_1_r Nat.add_succ_comm. }
@@ -569,14 +569,14 @@ Definition Link E T η l (deq : bool) (s : LinkState) : vProp :=
 #[global] Instance LinkRes_timeless E T η l d s t0 V0 ζ :
   Timeless (LinkRes E T η l d s t0 V0 ζ).
 Proof.
-  rewrite /LinkRes. destruct s; [|apply _]. destruct n. destruct d; apply _.
+  rewrite /LinkRes. destruct s as [n|]; [|apply _]. destruct n. destruct d; apply _.
 Qed.
 #[global] Instance LinkRes_persistent E T η l s t0 V0 ζ :
   Persistent (LinkRes E T η l true s t0 V0 ζ).
-Proof. rewrite /LinkRes. destruct s; [|apply _]. destruct n. apply _. Qed.
+Proof. rewrite /LinkRes. destruct s as [n|]; [|apply _]. destruct n. apply _. Qed.
 #[global] Instance LinkRes_objective E T η l d s t0 V0 ζ :
   Objective (LinkRes E T η l d s t0 V0 ζ).
-Proof. rewrite /LinkRes. destruct s; [|apply _]. destruct n. apply _. Qed.
+Proof. rewrite /LinkRes. destruct s as [n|]; [|apply _]. destruct n. apply _. Qed.
 
 #[global] Instance Link_timeless E T η l d s : Timeless (Link E T η l d s) := _.
 
@@ -620,7 +620,7 @@ Proof. apply big_sepL2_timeless. intros [|]; apply _. Qed.
   only for the Tail. *)
 Definition Tail E T L (ζl : absHist) : vProp :=
   ∀ t v V, ⌜ζl !! t = Some (v, V)⌝ →
-    ∃ x, ⌜v = #(LitLoc x)⌝ ∗ ∃ η, @{V} SeenEnqueuedLink_val E T L η x.
+    ∃ (x : loc), ⌜v = #(LitLoc x)⌝ ∗ ∃ η, @{V} SeenEnqueuedLink_val E T L η x.
 
 #[global] Instance Tail_persistent E T L ζ : Persistent (Tail E T L ζ) := _.
 #[global] Instance Tail_timeless E T L ζ : Timeless (Tail E T L ζ) := _.
@@ -658,7 +658,7 @@ Definition QueueInv_no_exist γg q Q G γ γh γl η0 s0 D L T : vProp :=
 
 #[global] Instance own_nodes_timeless E T η s D L :
   Timeless (own_nodes E T η s D L).
-Proof. apply big_sepL2_timeless => _ [??] [??]. apply _. Qed.
+Proof. apply big_sepL2_timeless => ? [??] [??]. apply _. Qed.
 #[global] Instance QueueInv_no_exist_timeless γg q Q G γ γh γl η0 s0 D L T :
   Timeless (QueueInv_no_exist γg q Q G γ γh γl η0 s0 D L T) := _.
 
@@ -893,7 +893,7 @@ Qed.
 Lemma LinkRes_dup E T η l d s t0 V0 ζ :
   LinkRes E T η l d s t0 V0 ζ ⊢ LinkRes E T η l true s t0 V0 ζ.
 Proof.
-  rewrite /LinkRes. destruct s; [|done]. destruct n.
+  rewrite /LinkRes. destruct s as [n|]; [|done]. destruct n.
   iDestruct 1 as (V eid v1) "(F & F' & ? & ? & ?)".
   iExists V, eid, v1. by iFrame.
 Qed.
@@ -1003,7 +1003,7 @@ Proof.
   rewrite /Link. iDestruct 1 as (t0 V0 ζ) "[AT LR]".
   iDestruct "LR" as (V e v) "(#F1 & #F2 & #SE & LV & NA)".
   iSplitR "NA".
-  - iExists t0, V0, ζ. iFrame. iExists V, e, v. by iFrame "#∗".
+  - iExists t0, V0, ζ. iFrame. iExists e, v. by iFrame "#∗".
   - rewrite /seen_enqueued_val /SeenEvent.
     iDestruct "SE" as (eV (Eqv & <- & SE) EqE) "SE". iDestruct "F2" as %EqT.
     iExists e, eV, v. iSplit; [done|]. by iFrame "NA".
@@ -1196,7 +1196,7 @@ Proof. by iIntros "[? $]". Qed.
 Lemma LTM_update' γ T T' (SUB: T ⊆ T') :
   LTM_master γ T ==∗ LTM_master γ T'.
 Proof.
-  apply own_update, prod_update; [done|]. simpl.
+  apply bi.entails_wand, own_update, prod_update; [done|]. simpl.
   by apply auth_update, to_agreeM_local_update.
 Qed.
 Lemma LTM_update γ T T' (SUB: T ⊆ T') :
@@ -1238,7 +1238,7 @@ Qed.
 Lemma LEL_update' γ L L' (SUB: L ⊑ L') :
   LEL_master γ L ==∗ LEL_master γ L'.
 Proof.
-  apply own_update, prod_update; [|done]. apply prod_update; [|done]. simpl.
+  apply bi.entails_wand, own_update, prod_update; [|done]. apply prod_update; [|done]. simpl.
   by apply mono_list_update.
 Qed.
 Lemma LEL_update γ L L' (SUB: L ⊑ L') :
@@ -1276,7 +1276,7 @@ Qed.
 Lemma LDL_update' γ D D' (SUB: D ⊑ D') :
   LDL_master γ D ==∗ LDL_master γ D'.
 Proof.
-  apply own_update, prod_update; [|done]. apply prod_update; [done|]. simpl.
+  apply bi.entails_wand, own_update, prod_update; [|done]. apply prod_update; [done|]. simpl.
   by apply mono_list_update.
 Qed.
 Lemma LDL_update γ D D' (SUB: D ⊑ D') :
@@ -1354,19 +1354,19 @@ Qed.
 
 Lemma QueueInv_no_exist_QueueLocs_access γg q Q G γ γh γl η s D L T :
   let E := G.(Es) in
-  QueueInv_no_exist γg q Q G γ γh γl η s D L T -∗
+  QueueInv_no_exist γg q Q G γ γh γl η s D L T ⊢
   ∃ Vb, @{Vb} QueueLocs γg γ q E γh γl η s D L T
       ∗ (∀ Vb, @{Vb} QueueLocs γg γ q E γh γl η s D L T -∗
               QueueInv_no_exist γg q Q G γ γh γl η s D L T).
 Proof.
-  iIntros "(LEL & LD & LT & F & QV & QL)".
+  iIntros (E) "(LEL & LD & LT & F & QV & QL)".
   iDestruct "QL" as (Vb) "QL".
-  iExists Vb. iFrame "QL". iIntros (Vb') "QL". iFrame. by iExists Vb'.
+  iExists Vb. iFrame "QL". iIntros (Vb') "QL". iFrame.
 Qed.
 
 Lemma QueueInv_no_exist_tail_access γg q Q G γ γh γl η s D L T :
   let E := G.(Es) in
-  QueueInv_no_exist γg q Q G γ γh γl η s D L T -∗
+  QueueInv_no_exist γg q Q G γ γh γl η s D L T ⊢
   (∃ Vb (ζl : absHist),
     @{Vb} ((q >> tail) at↦{γl} ζl ∗ Tail E T ((η,s) :: D ++ L) ζl) ∗
     (∀ Vb' ζl',
@@ -1383,7 +1383,7 @@ Qed.
 
 Lemma QueueInv_no_exist_tail_immut_access γg q Q G γ γh γl η s D L T :
   let E := G.(Es) in
-  QueueInv_no_exist γg q Q G γ γh γl η s D L T -∗
+  QueueInv_no_exist γg q Q G γ γh γl η s D L T ⊢
   ∃ Vb (ζl : absHist),
     @{Vb} ((q >> tail) at↦{γl} ζl ∗ Tail E T ((η,s) :: D ++ L) ζl) ∗
     (∀ Vb', @{Vb'} (q >> tail) at↦{γl} ζl -∗
@@ -1391,13 +1391,13 @@ Lemma QueueInv_no_exist_tail_immut_access γg q Q G γ γh γl η s D L T :
 Proof.
   intros E. rewrite ->QueueInv_no_exist_tail_access.
   iDestruct 1 as (Vb ζl) "[[T #Tls] Close]".
-  iExists Vb, ζl. iFrame "T Tls".
+  iExists Vb, ζl. iFrame "T". iSplitR; [iFrame "#" | ].
   iIntros (Vb') "T". iApply ("Close" $! (Vb' ⊔ Vb)). by iFrame "#∗".
 Qed.
 
 Lemma QueueInv_no_exist_head_immut_access γg q Q G γ γh γl η s D L T :
   let DL := (η, s) :: D in let E := G.(Es) in
-  QueueInv_no_exist γg q Q G γ γh γl η s D L T -∗
+  QueueInv_no_exist γg q Q G γ γh γl η s D L T ⊢
   (∃ Vb t0 Vs,
     @{Vb} ((q >> head) at↦{γh} toHeadHist t0 DL Vs ∗ Head γg γ E T DL Vs) ∗
     (∀ Vb', @{Vb'} ((q >> head) at↦{γh} toHeadHist t0 DL Vs) -∗
@@ -1406,8 +1406,8 @@ Proof.
   intros DL E. rewrite ->QueueInv_no_exist_QueueLocs_access.
   iDestruct 1 as (Vb) "[[H TNs] Close]".
   iDestruct "H" as (t0 Vs) "[H #Hs]".
-  iExists Vb, t0, Vs. iFrame "#∗". iIntros (Vb') "H".
-  iApply ("Close" $! (Vb' ⊔ Vb)). iFrame. iExists t0, Vs. by iFrame "#∗".
+  iExists Vb, t0, Vs. iFrame "H". iSplitR; [iFrame "Hs" | ]. iIntros (Vb') "H".
+  iApply ("Close" $! (Vb' ⊔ Vb)). iFrame "#∗".
 Qed.
 
 Lemma QueueInv_agree γg q Q G Q' G' :
@@ -1988,7 +1988,7 @@ Proof.
   assert (∃ L'', L' = (ηs, s) :: L'') as [L'' ->].
   { clear -InL' LeL'.
     destruct L'; first by apply not_elem_of_nil in InL'.
-    apply prefix_cons_inv_1 in LeL'. subst n. by eexists. }
+    apply prefix_cons_inv_1 in LeL'. subst. by eexists. }
 
   have LeE2': E' ⊑ E2' by etrans.
   iAssert (@{V''} SeenLogview E2' Mη' ∧ ⌜ SyncEnqueues E2' Mη' ⌝)%I
@@ -2159,14 +2159,13 @@ Proof.
       apply lookup_app_Some in Eqi as [Eqi|[LTi Eqi]].
       { apply FRη. rewrite fmap_cons /=. right. apply elem_of_list_lookup.
         exists i. by rewrite list_lookup_fmap Eqi. }
-      have ? : i = length (D2 ++ L2).
+      assert (i = length (D2 ++ L2)) as ->.
       { clear -LTi Eqi. apply lookup_lt_Some in Eqi. simpl in Eqi.
-        apply Nat.lt_sub_lt_add_r in Eqi.
-        rewrite Nat.lt_succ_r in Eqi.
-        by apply : (anti_symm (le)). } subst i.
+        apply Nat.lt_sub_lt_add_r, (Nat.lt_succ_r i) in Eqi.
+        by apply : (anti_symm (le)). }
       rewrite lookup_app_r in Eqj; [|done].
-      have ? : j = length (D2 ++ L2).
-      { apply lookup_lt_Some in Eqj. simpl in Eqj. by lia. } subst j.
+      assert (j = length (D2 ++ L2)) as ->.
+      { apply lookup_lt_Some in Eqj. simpl in Eqj. by lia. }
       rewrite /= Nat.sub_diag /= in Eqj. by inversion Eqj.
     - move => Eq1 [<-]. apply Nat.lt_le_incl.
       destruct (CDT e1) as [[v1 Eqv1] _]. { by exists η1. }
@@ -2213,8 +2212,7 @@ Proof.
         exists i. by rewrite list_lookup_fmap Eqi. }
       have ? : i = length (D2 ++ L2).
       { clear -LTi Eqi. apply lookup_lt_Some in Eqi. simpl in Eqi.
-        apply Nat.lt_sub_lt_add_r in Eqi.
-        rewrite Nat.lt_succ_r in Eqi.
+        apply Nat.lt_sub_lt_add_r, (Nat.lt_succ_r i) in Eqi.
         by apply : (anti_symm (le)). } subst i.
       rewrite lookup_app_r in Eqj; [|done].
       have ? : j = length (D2 ++ L2).
@@ -2229,8 +2227,7 @@ Proof.
         simplify_eq.
         have LTi := lookup_lt_Some _ _ _ Eqi.
         rewrite app_length Nat.add_1_r in LTi.
-        rewrite Nat.lt_succ_r in LTi.
-        apply Nat.lt_eq_cases in LTi as [LTi|Eqij].
+        apply (Nat.lt_succ_r i), Nat.lt_eq_cases in LTi as [LTi|Eqij].
         - rewrite lookup_app_l in Eqi; [|done].
           have Le1 : (1 ≤ length (D2 ++ L2))%nat.
           { destruct (D2 ++ L2); [done|simpl; by lia]. }
@@ -2267,16 +2264,14 @@ Proof.
       repeat split; [..|done].
       + rewrite list_lookup_fmap -(lookup_app_l _ [(η,n)]); [by rewrite Eqi|].
         have LTi : (i ≤ length (D2 ++ L2))%nat.
-        { apply Nat.lt_succ_r.
-          apply lookup_lt_Some in Eqi.
+        { apply Nat.lt_succ_r. apply lookup_lt_Some in Eqi.
           by rewrite app_length /= Nat.add_1_r in Eqi. }
         apply Nat.lt_eq_cases in LTi as [|LTi]; [done|]. exfalso.
         subst i. rewrite lookup_app_r in Eqi; [|done].
         rewrite /= Nat.sub_diag /= in Eqi. by inversion Eqi.
       + rewrite list_lookup_fmap -(lookup_app_l _ [(η,n)]); [by rewrite Eqj|].
         have LTj : (j ≤ length (D2 ++ L2))%nat.
-        { apply Nat.lt_succ_r.
-          apply lookup_lt_Some in Eqj.
+        { apply Nat.lt_succ_r. apply lookup_lt_Some in Eqj.
           by rewrite app_length /= Nat.add_1_r in Eqj. }
         apply Nat.lt_eq_cases in LTj as [|LTj]; [done|]. exfalso.
         subst j. rewrite lookup_app_r in Eqj; [|done].
@@ -3122,13 +3117,13 @@ Proof.
   { apply (NoDup_lookup _ _ _ η2 (qu_no_dup _ _ _ _ _ _ _ QP4)).
     - by rewrite list_lookup_fmap (prefix_lookup_Some _ _ _ _ Eqη LeCL3).
     - by rewrite list_lookup_fmap (lookup_app_l_Some _ _ _ _ Eqn2). }
-  assert (D4 = D2 ∧ D3 = D2) as [].
+  assert (D4 = D2 ∧ D3 = D2) as [-> ->].
   { clear -Eqi2 Eqη2 SubLD2 SubLD3. subst i.
-    apply lookup_lt_Some, Nat.lt_sub_lt_add_l in Eqη2. rewrite Nat.lt_succ_r in Eqη2.
+    apply lookup_lt_Some, Nat.lt_sub_lt_add_l, (Nat.lt_succ_r (length _)) in Eqη2.
     simpl in Eqη2. apply le_S_n in Eqη2.
     have Sub24 : D2 ⊑ D4 by etrans.
     have ? := prefix_length_eq _ _ Sub24 Eqη2. subst D4.
-    split; [done|]. by apply : (anti_symm (⊑)). } subst D4 D3.
+    split; [done|]. by apply : (anti_symm (⊑)). }
 
   clear SubLD2 SubLD3. apply list_sqsubseteq_app_inv in LeDL3.
   apply infos_next_lookup in Eqd as (Eqnn2 & Eqd2 & Eqn2').
@@ -3409,8 +3404,8 @@ Proof.
           have Eq': (D2' ++ [(η2, n2)] ++ [(η2', n2')]).*1
                       = (D20 ++ [(η2, n2)] ++ D22).*1. { by f_equal. }
           move : Eq'. by rewrite !fmap_app. }
-        have EqL1 := take_app D2' ([(η2, n2)] ++ [(η2', n2')]).
-        have EqL2 := take_app D20 ([(η2, n2)] ++ D22).
+        have EqL1 := take_app_length D2' ([(η2, n2)] ++ [(η2', n2')]).
+        have EqL2 := take_app_length D20 ([(η2, n2)] ++ D22).
         rewrite EqD2' (_: length D2' = length D20) in EqL1.
         - by rewrite EqL1 in EqL2.
         - by rewrite -(fmap_length fst D2') -(fmap_length fst D20) Eq1. }

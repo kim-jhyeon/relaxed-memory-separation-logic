@@ -20,7 +20,7 @@ Definition NAStack'
   := (fun F l A => ∃ (v': val), (l >> next) ↦ v' ∗
         match A with
         | nil     => ⌜v' = #0%Z⌝
-        | v :: A' => ∃ l', ⌜v' = #(LitLoc l')⌝ ∗ ⎡ † l' … 2 ⎤ ∗
+        | v :: A' => ∃ (l' : loc), ⌜v' = #(LitLoc l')⌝ ∗ ⎡ † l' … 2 ⎤ ∗
                       (l' >> data) ↦ #v ∗ P v ∗ ▷ F l' A'
         end)%I.
 

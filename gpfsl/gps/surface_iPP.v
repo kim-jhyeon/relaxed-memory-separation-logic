@@ -175,9 +175,7 @@ Lemma GPS_iPP_CAS_live_loc
                   ⌜∃ vl, v' = #vl ∧ lit_comparable lr vl⌝)%I in
   let VS : vProp :=
     (∀ t' s', ⌜s ⊑ s' ∧ t ⊑ t'⌝ -∗
-      ((<obj> ∀ l' : loc, ⌜l' ≠ lr⌝ -∗ ▷ IP true l γ t' s' #l' -∗
-                      ▷ |={E ∖ ↑N, El l'}=> ∃ q' C', ▷ <subj> l' p↦{q'} C') ∗
-       (<obj> (▷ IP true l γ t' s' #lr ={E ∖ ↑N}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
+      ((<obj> (▷ IP true l γ t' s' #lr ={E ∖ ↑N}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
        (P -∗ ▷ Q2 t' s' ={E ∖ ↑N}=∗ ∃ s'', ⌜s' ⊑ s''⌝ ∗
           (∀ t , ⌜(t' < t)%positive⌝ -∗ ▷ (GPS_Reader l t s'' vw γ)
             ={E ∖ ↑N}=∗
@@ -226,9 +224,7 @@ Lemma GPS_iPP_CAS_live_loc_simple
                   ⌜∃ vl, v' = #vl ∧ lit_comparable lr vl⌝)%I in
   let VS : vProp :=
     (∀ t' s', ⌜s ⊑ s' ∧ t ⊑ t'⌝ -∗
-      ((<obj> ∀ l' : loc, ⌜l' ≠ lr⌝ -∗ ▷ IP true l γ t' s' #l'
-                ={E ∖ ↑N}=∗ ∃ q', ▷ l' ↦{q'} -) ∗
-       (<obj> (▷ IP true l γ t' s' #lr ={E ∖ ↑N}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
+      ((<obj> (▷ IP true l γ t' s' #lr ={E ∖ ↑N}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
        (P -∗ ▷ Q2 t' s' ={E ∖ ↑N}=∗ ∃ s'', ⌜s' ⊑ s''⌝ ∗
           (∀ t , ⌜(t' < t)%positive⌝ -∗ ▷ (GPS_Reader l t s'' vw γ)
             ={E ∖ ↑N}=∗

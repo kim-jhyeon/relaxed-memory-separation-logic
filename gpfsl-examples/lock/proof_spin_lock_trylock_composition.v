@@ -12,6 +12,9 @@ Require Import iris.prelude.options.
 
 Local Open Scope nat_scope.
 
+Local Instance frame_exist_instantiate_disabled :
+  FrameInstantiateExistDisabled := {}.
+
 Section spinlock.
 
 Context `{!noprolG Σ, !uniqTokG Σ, !atomicG Σ, !omoGeneralG Σ, !omoSpecificG Σ lock_event_type lock_state, !appendOnlyLocG Σ}.

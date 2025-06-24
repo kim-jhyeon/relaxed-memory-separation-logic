@@ -123,7 +123,7 @@ Section Memory.
   Lemma cell_addins_subset t m C C' (ADD: cell_addins t m C C'):
     C ⊆ C'.
   Proof.
-    inversion ADD. move => t'.
+    inversion ADD as [DISJ]. move => t'.
     case (decide (t' = t)) => [->|?];
       [rewrite lookup_insert DISJ //|rewrite lookup_insert_ne //; by case lookup].
   Qed.
@@ -217,7 +217,7 @@ Section Memory.
     (Le: (tm ≤ t)%positive):
     cell_min C' = Some (tm,mm).
   Proof.
-    inversion_clear ADD.
+    inversion_clear ADD as [DISJ].
     apply (gmap_top_insert_ne_old _ _ _ _ _ _ EQ); last done.
     move => ?. subst tm.
     apply gmap_top_lookup in EQ; eauto with typeclass_instances.
@@ -257,7 +257,7 @@ Section Memory.
     have Eqmm2: cell_min C' = cell_min C
       by apply (cell_addins_alloc_min_2 _ _ _ _ _ _ ADD Eqmm).
     move => t0 m0.
-    rewrite Eqmm2 -AINV. inversion ADD. subst.
+    rewrite Eqmm2 -AINV. inversion ADD as [DISJ]. subst.
     case (decide (t0 = t)) => [Eq|NEq];
       [rewrite Eq lookup_insert|by rewrite lookup_insert_ne].
     split; first by move => [[<-] ?]. rewrite DISJ => [[//]].
@@ -765,7 +765,7 @@ Section Memory.
   Lemma memory_addins_eq (M1 M2: memory) 𝑚
     (ADD: memory_addins 𝑚 M1 M2) :
     M2 = <[(mloc 𝑚) := (<[(mto 𝑚) := (mbase 𝑚) ]> (M1 !!c 𝑚.(mloc)))]> M1.
-  Proof. inversion ADD. subst. by inversion ADD0. Qed.
+  Proof. inversion ADD as [?? ADD']. subst. by inversion ADD'. Qed.
 
   Lemma memory_addins_update 𝑚 M1 M2
     (ADD: memory_addins 𝑚 M1 M2) :
@@ -781,10 +781,10 @@ Section Memory.
     (ADD: memory_addins 𝑚 M1 M2) (NEq: (l,t) ≠ (mloc 𝑚, mto 𝑚))
     : M1 !! (l,t) = M2 !! (l,t).
   Proof.
-    inversion ADD. subst.
+    inversion ADD as [?? ADD']. subst.
     case (decide (l = mloc 𝑚)) => [?|?]; last by rewrite lookup_mem_first_ne.
     subst l. rewrite lookup_mem_first_eq.
-    inversion ADD0. rewrite lookup_insert_ne -?memory_lookup_cell //.
+    inversion ADD'. rewrite lookup_insert_ne -?memory_lookup_cell //.
     congruence.
   Qed.
 
@@ -867,7 +867,7 @@ Section Memory.
     etrans; first by apply SUB.
     move => [l t]. case Eq : (M1 !! (l,t))=> [m|].
     + by rewrite (lookup_mem_addins_old _ _ _ _ _ _ Eq ADD).
-    + by case (M2 !! (l, t)).
+    + simpl. by case_match.
   Qed.
 
 
@@ -901,8 +901,8 @@ Section Memory.
     (AINV: alloc_inv M1) :
     alloc_inv M2.
   Proof.
-    inversion_clear ADD. subst. rewrite FRESH /= in ADD0.
-    assert (C' ≠ ∅). { inversion ADD0. apply insert_non_empty. }
+    inversion_clear ADD as [? C' ADD']. subst. rewrite FRESH /= in ADD'.
+    assert (C' ≠ ∅). { inversion ADD'. apply insert_non_empty. }
     constructor => l0 C0;
       (case (decide (l0 = 𝑚.(mloc))) => [->|NEq];
         [rewrite memory_cell_lookup_insert // |
@@ -919,15 +919,16 @@ Section Memory.
     (AINV: alloc_inv M1) :
     alloc_inv M2.
   Proof.
-    inversion_clear ADD. subst. destruct LALL as [t' [[m' Eqm'] Le']].
+    inversion_clear ADD as [? C' ADD'].
+    subst. destruct LALL as [t' [[m' Eqm'] Le']].
     constructor; intros l;
       (case (decide (l = 𝑚.(mloc))) => [->|NEq];
         [rewrite memory_cell_lookup_insert // |
          rewrite memory_cell_lookup_insert_ne //; by apply AINV]).
-    - apply (cell_addins_alloc_inv _ _ _ _ ADD0);
+    - apply (cell_addins_alloc_inv _ _ _ _ ADD');
         [by eapply AINV|..|by inversion ISVAL].
       eexists. split; last exact Le'. rewrite -memory_lookup_cell. by eexists.
-    - apply (cell_addins_nDVal_dealloc_inv _ _ _ _ ADD0); last by inversion ISVAL.
+    - apply (cell_addins_nDVal_dealloc_inv _ _ _ _ ADD'); last by inversion ISVAL.
       move => t m Eqt. apply (ALLOC t). by rewrite memory_lookup_cell.
   Qed.
 
@@ -940,16 +941,16 @@ Section Memory.
     (AINV: alloc_inv M1) :
     alloc_inv M2.
   Proof using All.
-    inversion_clear ADD. destruct LALL as [t' [m' Eqm']].
+    inversion_clear ADD as [? C' ADD']. destruct LALL as [t' [m' Eqm']].
     constructor; intros l;
       (case (decide (l = 𝑚.(mloc))) => [->|NEq];
         [rewrite memory_cell_lookup_insert // |
          rewrite memory_cell_lookup_insert_ne //; by apply AINV]).
-    - apply (cell_addins_alloc_inv _ _ _ _ ADD0);
+    - apply (cell_addins_alloc_inv _ _ _ _ ADD');
         [by eapply AINV|..|done].
       eexists. rewrite -memory_lookup_cell. split; first by eexists.
       apply Pos.lt_le_incl. by apply (ALLOC _ m').
-    - apply (cell_addins_dealloc_inv _ _ _ _ ADD0).
+    - apply (cell_addins_dealloc_inv _ _ _ _ ADD').
       move => t0 m0 ?. apply (ALLOC t0). by rewrite memory_lookup_cell.
   Qed.
 
@@ -973,7 +974,7 @@ Section Memory.
     (WRITE: memory_write M1 𝑚 M2)
     (AINV: alloc_inv M1):
     alloc_inv M2.
-  Proof. inversion WRITE. by apply (memory_addins_VVal_alloc _ _ _ MEM). Qed.
+  Proof. inversion WRITE. by eapply memory_addins_VVal_alloc. Qed.
 
   Lemma memory_write_addins_fresh M1 𝑚 M2
     (WRITE: memory_write M1 𝑚 M2) :
@@ -1031,8 +1032,8 @@ Section Memory.
     (C1: V ∈ M1) (ADD: mem_list_addins 𝑚s M1 M2):
     V ∈ M2.
   Proof.
-    induction ADD; first by auto.
-    apply (closed_view_addins_mono _ _ _ _ (IHADD C1) ADD0).
+    induction ADD as [|????? NEXT IH ADD']; first by auto.
+    apply (closed_view_addins_mono _ _ _ _ (IH C1) ADD').
   Qed.
 
   Lemma opt_closed_view_list_addins_mono (V : option view) M1 M2 𝑚s
@@ -1044,11 +1045,11 @@ Section Memory.
     (IN: mem_list_addins 𝑚s M1 M2):
     dom M1 ⊆ dom M2.
   Proof.
-    induction IN; first done.
-    etrans; first apply IHIN. inversion_clear ADD.
+    induction IN as [|m???? NEXT IH ADD]; first done.
+    etrans; first apply IH. inversion_clear ADD as [? C' ADD'].
     intros l. rewrite !memory_loc_elem_of_dom=>?.
-    destruct (decide (l = mloc 𝑚)) as [->|].
-    { rewrite memory_cell_lookup_insert. inversion ADD0. apply insert_non_empty. }
+    destruct (decide (l = mloc m)) as [->|].
+    { rewrite memory_cell_lookup_insert. inversion ADD'. apply insert_non_empty. }
     rewrite memory_cell_lookup_insert_ne //.
   Qed.
 
@@ -1058,11 +1059,12 @@ Section Memory.
   Proof.
     setoid_rewrite memory_loc_elem_of_dom. revert M2 IN.
     induction 𝑚s as [|𝑚0 𝑚s IH𝑚s]=> M2 IN 𝑚 ; first by rewrite elem_of_nil.
-    inversion IN. subst. move => /elem_of_cons [->|].
-    - inversion ADD. rewrite memory_cell_lookup_insert.
-      inversion ADD0. apply insert_non_empty.
-    - move => In. inversion ADD. destruct (decide (mloc 𝑚0 = mloc 𝑚)) as [->|].
-      + rewrite memory_cell_lookup_insert. inversion ADD0; apply insert_non_empty.
+    inversion IN as [|m???? ? ADD]. subst. move => /elem_of_cons [->|].
+    - inversion ADD as [? C' ADD']. rewrite memory_cell_lookup_insert.
+      inversion ADD'. apply insert_non_empty.
+    - move => In. inversion ADD as [? C' ADD'].
+      destruct (decide (mloc 𝑚0 = mloc 𝑚)) as [->|].
+      + rewrite memory_cell_lookup_insert. inversion ADD'; apply insert_non_empty.
       + rewrite memory_cell_lookup_insert_ne //. by apply IH𝑚s.
   Qed.
 
@@ -1071,8 +1073,9 @@ Section Memory.
     M1 ⊑ M2.
   Proof.
     revert M2 IN.
-    induction 𝑚s => M2 IN; inversion IN; subst; first done.
-    etrans; first apply (IH𝑚s _ NEXT).
+    induction 𝑚s  as [|?? IH]=> M2 IN;
+    inversion IN as [|m ? ? M3 ? NEXT ADD]; subst; first done.
+    etrans; first apply (IH _ NEXT).
     move => [l t]. case Eq: (M3 !! (l,t)) => [m|]; last done.
     erewrite (lookup_mem_addins_old _ _ _ M3); eauto.
   Qed.
@@ -1109,8 +1112,8 @@ Section Memory.
     (ADD: mem_list_addins 𝑚s M1 M2) (NONE: ∀ 𝑚, 𝑚 ∈ 𝑚s → l ≠ 𝑚.(mloc)):
     M1 !!c l = M2 !!c l.
   Proof.
-    induction ADD; first done.
-    rewrite IHADD.
+    induction ADD as [|m???? NEXT IH ADD]; first done.
+    rewrite IH.
     - eapply lookup_mem_addins_old_first_eq; eauto. apply NONE. by left.
     - move => 𝑚' ?. apply NONE. by right.
   Qed.
@@ -1129,7 +1132,7 @@ Section Memory.
     revert M2 ADD.
     induction 𝑚s as [|𝑚 𝑚s IH] => M2 ADD 𝑚' In𝑚';
       first by apply elem_of_nil in In𝑚'.
-    inversion_clear ADD.
+    inversion_clear ADD as [|????? NEXT ADD'].
     have DISJ' := mem_list_disj_cons _ _ DISJ.
     move : In𝑚'=> /elem_of_cons [?|In].
     - subst 𝑚'.
@@ -1138,7 +1141,7 @@ Section Memory.
       eapply memory_addins_update; eauto.
     - have NEq := mem_list_disj_cons_rest _ _ DISJ _ In.
       specialize (IH DISJ' _ NEXT).
-      rewrite -(lookup_mem_addins_old_first_eq _ _ _ _ ADD0);
+      rewrite -(lookup_mem_addins_old_first_eq _ _ _ _ ADD');
         [by apply IH|done].
   Qed.
 
@@ -1150,7 +1153,8 @@ Section Memory.
     alloc_inv M2.
   Proof.
     revert M2 IN.
-    induction 𝑚s as [|𝑚 𝑚s IH] => M2 IN ; inversion IN; subst; first done.
+    induction 𝑚s as [|𝑚 𝑚s IH] => M2 IN ;
+    inversion IN as [|m ? ? M3 ? NEXT ADD]; subst; first done.
     destruct (FRESH 𝑚) as [NIn EqV]; first by left.
     apply (memory_addins_AVal_alloc_inv _ _ _ ADD EqV).
     { rewrite -(mem_list_addins_old _ _ _ _ NEXT);
@@ -1171,7 +1175,8 @@ Section Memory.
     alloc_inv M2.
   Proof using All.
     revert M2 IN.
-    induction 𝑚s as [|𝑚 𝑚s IH] => M2 IN ; inversion IN; subst; first done.
+    induction 𝑚s as [|𝑚 𝑚s IH] => M2 IN ;
+    inversion IN as [|m ? ? M3 ? NEXT ADD]; subst; first done.
     destruct (DEALLOC 𝑚) as [EqV [MAX SOME]]; first by left.
     apply (memory_addins_nAVal_alloc _ _ _ ADD);
       [by rewrite EqV|..].
@@ -1235,8 +1240,8 @@ Section Memory.
     alloc_new_na 𝓝 𝑚s ∈ M2.
   Proof.
     revert M2 ADD.
-    induction 𝑚s as [|𝑚 𝑚s]
-      => M2 ADD /=; inversion ADD; subst; first done.
+    induction 𝑚s as [|𝑚 𝑚s IH]
+      => M2 ADD /=; inversion ADD as [|m ? ? M3 ? NEXT ADD']; subst; first done.
     move => l t.
     case (decide (l = 𝑚.(mloc))) => [->|NEq].
     - move/(view_lookup_of_wp _ _) => [[t' ws rsa rsn] /= [-> {t'} ]].
@@ -1245,9 +1250,9 @@ Section Memory.
     - move/(view_lookup_of_wp _ _) => [[t' ? ? ?] /= [-> {t'} ]].
       rewrite lookup_insert_ne; last by auto.
       move/(view_lookup_w _ _).
-      move => /(IH𝑚s _ NEXT) [m [to' H']].
+      move => /(IH _ NEXT) [m [to' H']].
       exists m, to'.
-      rewrite -(lookup_mem_addins_old_eq _ _ _ _ _ ADD0); first done.
+      rewrite -(lookup_mem_addins_old_eq _ _ _ _ _ ADD'); first done.
       by move => [? ?].
   Qed.
 
@@ -1269,7 +1274,7 @@ Section Memory.
       (ALLOC: memory_alloc n l 𝑚s M1 M2) :
         mem_list_disj 𝑚s.
     Proof.
-      inversion ALLOC.
+      inversion ALLOC as [LEN AMES ADD ALLOC'].
       move => n1 n2 𝑚1 𝑚2 /AMES [Hn1 _] /AMES [Hn2 _] Eql.
       rewrite Eql Hn2 in Hn1. by eapply shift_nat_inj.
     Qed.
@@ -1298,14 +1303,14 @@ Section Memory.
       (ALLOC: memory_alloc n l 𝑚s M1 M2):
       ∀ (n' : nat), (n' < n)%nat → l >> n' ∈ dom M2 ∖ dom M1.
     Proof.
-      inversion ALLOC.
+      inversion ALLOC as [LEN AMES ADD ALLOC'].
       move => n' Lt. rewrite elem_of_difference. split.
       - assert (is_Some (𝑚s !! n')) as [𝑚 HL].
         { apply lookup_lt_is_Some_2. by rewrite LEN. }
         destruct (AMES _ _ HL) as [Eq _].
         rewrite -Eq. eapply mem_list_addins_dom; eauto.
         by eapply elem_of_list_lookup_2.
-      - by apply (alloc_add_fresh _ _ _ ALLOC0).
+      - by apply (alloc_add_fresh _ _ _ ALLOC').
     Qed.
 
     Lemma memory_alloc_fresh_2 n l 𝑚s M1 M2
@@ -1345,7 +1350,7 @@ Section Memory.
       ∀ 𝑚, 𝑚 ∈ 𝑚s
         → M2 !!c 𝑚.(mloc) = {[𝑚.(mto) := 𝑚.(mbase)]}.
     Proof.
-      move => ? In. inversion ALLOC.
+      move => ? In. inversion ALLOC as [LEN AMES ADD ALLOC'].
       by rewrite (mem_list_addins_disjoint _ _ _
                     ADD (memory_alloc_disjoint _ _ _ _ _ ALLOC) _ In)
                   (memory_alloc_fresh_3 _ _ _ _ _ ALLOC _ In).
@@ -1357,13 +1362,13 @@ Section Memory.
     Proof.
       have FRESH := memory_alloc_fresh_3 _ _ _ _ _ ALLOC.
       have DISJ := memory_alloc_disjoint _ _ _ _ _ ALLOC.
-      inversion_clear ALLOC. clear LEN AMES ALLOC0 n l.
+      inversion_clear ALLOC as [LEN AMES ADD ALLOC']. clear LEN AMES ALLOC' n l.
       revert M2 ADD FRESH.
       induction 𝑚s as [|𝑚 𝑚s IH] => M2 ADD FRESH;
-        inversion_clear ADD; first done.
+        inversion_clear ADD as [|m ? ? M3 ? NEXT ADD']; first done.
       simpl. subst.
       rewrite -(IH (mem_list_disj_cons _ _ DISJ) _ NEXT).
-      - rewrite (memory_addins_eq _ _ _ ADD0). f_equal.
+      - rewrite (memory_addins_eq _ _ _ ADD'). f_equal.
         rewrite -(mem_list_addins_old _ _ _ _ NEXT);
           last by apply mem_list_disj_cons_rest.
         rewrite FRESH; [done|by left].
@@ -1389,7 +1394,7 @@ Section Memory.
       (DEALLOC: memory_dealloc n l 𝑚s M1 M2) :
         mem_list_disj 𝑚s.
     Proof.
-      inversion DEALLOC.
+      inversion DEALLOC as [LEN DMES ADD DEALLOC'].
       move => n1 n2 𝑚1 𝑚2 /DMES [Hn1 _] /DMES [Hn2 _] Eql.
       rewrite Eql Hn2 in Hn1. by eapply shift_nat_inj.
     Qed.
@@ -1414,7 +1419,7 @@ Section Memory.
       ∀ 𝑚, 𝑚 ∈ 𝑚s
           → ∀ 𝑚', 𝑚' ∈ M1 → 𝑚'.(mloc) = 𝑚.(mloc) → (𝑚'.(mto) < 𝑚.(mto))%positive.
     Proof.
-      inversion DEALLOC.
+      inversion DEALLOC as [LEN DMES ADD DEALLOC'].
       move => ? /elem_of_list_lookup [n' /DMES [_[_[_ [MAX _]]]]] 𝑚' IN EQL.
       rewrite -EQL in MAX. by apply (MAX _ _ IN).
     Qed.
@@ -1424,15 +1429,15 @@ Section Memory.
       ∀ (n' : nat), (n' < n)%nat
       → l >> n' ∈ (dom M1 ∖ mem_deallocated M1) ∩ mem_deallocated M2.
     Proof.
-      inversion DEALLOC.
+      inversion DEALLOC as [LEN DMES ADD DEALLOC'].
       move => n' Lt. rewrite elem_of_intersection. split.
-      - by apply (dealloc_remove _ _ _ DEALLOC0).
+      - by apply (dealloc_remove _ _ _ DEALLOC').
       - apply mem_deallocated_correct2.
         assert (is_Some (𝑚s !! n')) as [𝑚  Eq𝑚].
         { apply lookup_lt_is_Some_2. by rewrite LEN. }
         destruct (DMES _ _ Eq𝑚) as [Eq1 [Eq2 [Eq3 [MAX _]]]].
         have DISJ:= memory_dealloc_disjoint _ _ _ _ _ DEALLOC.
-        move : (dealloc_remove _ _ _ DEALLOC0 _ Lt)
+        move : (dealloc_remove _ _ _ DEALLOC' _ Lt)
           => /elem_of_difference [/memory_loc_elem_of_dom FRESH NIn].
         have IN𝑚: 𝑚 ∈ 𝑚s by apply elem_of_list_lookup; eexists.
         have EqM2: M2 !!c mloc 𝑚 = <[mto 𝑚:=mbase 𝑚]> (M1 !!c (l >> n'))
@@ -1452,8 +1457,8 @@ Section Memory.
       (DEALLOC: memory_dealloc n l 𝑚s M1 M2) :
       ∀ (n' : nat), (n' < n)%nat → l >> n' ∈ dom M1.
     Proof.
-      inversion DEALLOC.
-      by move => ? /(dealloc_remove _ _ _ DEALLOC0) /elem_of_difference [? _].
+      inversion DEALLOC as [LEN DMES ADD DEALLOC'].
+      by move => ? /(dealloc_remove _ _ _ DEALLOC') /elem_of_difference [? _].
     Qed.
 
     Lemma memory_dealloc_alloc_inv n l 𝑚s M1 M2
@@ -1461,7 +1466,7 @@ Section Memory.
       (AINV: alloc_inv M1) :
       alloc_inv M2.
     Proof.
-      inversion DEALLOC.
+      inversion DEALLOC as [LEN DMES ADD DEALLOC'].
       apply (mem_list_addins_dealloc_alloc _ _ _ ADD);
         [by eapply memory_dealloc_disjoint| |done].
       move => 𝑚 /elem_of_list_lookup [n' Eqn'].
@@ -1513,7 +1518,7 @@ Section Memory.
       cell_list' l n M Cl = cell_list' l n M [] ++ Cl.
     Proof.
       revert Cl. induction n as [|n Hn] => Cl /=; first done.
-      rewrite /cell_cons Hn (Hn [_]) app_assoc_reverse //.
+      rewrite /cell_cons Hn (Hn [_]) -app_assoc //.
     Qed.
 
     Lemma cell_list'_cons l (n: nat) M Cl C:
@@ -1546,10 +1551,10 @@ Section Memory.
         → (cell_list' l n M Cl) !! n' = Some C ↔ M !!c (l >> n') = C.
     Proof.
       induction n as [|n IH] => n' C Cl HCl Lt; first by lia.
-      simpl. rewrite Nat.lt_succ_r in Lt. apply Nat.lt_eq_cases in Lt as [Lt|Eq].
+      simpl. apply (Nat.lt_succ_r n'), Nat.lt_eq_cases in Lt as [Lt|Eq].
       - apply IH; [|done] => n0 C0.
         rewrite /cell_cons. destruct n0 as [|n0].
-        + move => /= [<-]. by rewrite -plus_n_O.
+        + move => /= [<-]. by rewrite Nat.add_0_r.
         + rewrite (lookup_app_r [_] Cl); last by (simpl; lia).
           move => /= /HCl. rewrite Nat.sub_0_r.
           rewrite (_: (S n + n0)%nat = (n + S n0)%nat); [done|lia].
@@ -1579,7 +1584,7 @@ Section Memory.
     Proof.
       apply list_eq=> n'.
       have LEN: length (cell_list l n M) = n.
-      { by rewrite cell_list'_length_exact /= -plus_n_O. }
+      { by rewrite cell_list'_length_exact /= Nat.add_0_r. }
       rewrite list_lookup_fmap.
       case (decide (n' < n)%nat) => [Lt|Ge].
       - assert (is_Some(cell_list l n M !! n')) as [C EqC].
@@ -1602,7 +1607,7 @@ Section Memory.
       - move => In.
         assert (Lt: (n' < n)%nat).
         { have HL := cell_list'_length_exact l n M2 [].
-          rewrite /= -(plus_n_O n) in HL. rewrite -HL. by eapply lookup_lt_Some. }
+          rewrite /= Nat.add_0_r in HL. rewrite -HL. by eapply lookup_lt_Some. }
         assert (is_Some (𝑚s !! n')) as [𝑚 Eq𝑚].
         { by rewrite lookup_lt_is_Some (memory_alloc_length _ _ _ _ _ ALLOC). }
         exists 𝑚. split; first done.
@@ -1628,7 +1633,7 @@ Section Memory.
         by rewrite HC1 HC2.
       - apply lookup_ge_None in HC. move : HC.
         rewrite cell_list'_length_exact /=.
-        by rewrite -(plus_n_O n) -(memory_alloc_length _ _ _ _ _ ALLOC)
+        by rewrite Nat.add_0_r -(memory_alloc_length _ _ _ _ _ ALLOC)
                      -lookup_ge_None => [->].
     Qed.
 
@@ -1646,7 +1651,7 @@ Section Memory.
     (MAX: ∀ t', is_Some (C !! t') → (t' < t)%positive) :
     cell_cut t C = ∅.
   Proof.
-    apply map_eq => to. rewrite lookup_empty map_filter_lookup_None.
+    apply map_eq => to. rewrite lookup_empty map_lookup_filter_None.
     right => ? Eq. apply Pos.lt_nle, MAX. by eexists.
   Qed.
 
@@ -1669,12 +1674,12 @@ Section Memory.
 
   Lemma cell_cut_lookup_Some C t t' m :
     cell_cut t C !! t' = Some m ↔ C !! t' = Some m ∧ (t ≤ t')%positive.
-  Proof. apply map_filter_lookup_Some. Qed.
+  Proof. apply map_lookup_filter_Some. Qed.
 
   Lemma cell_cut_lookup_None C t t':
     cell_cut t C !! t' = None ↔ C !! t' = None ∨ ¬ (t ≤ t')%positive.
   Proof.
-    rewrite map_filter_lookup_None.
+    rewrite map_lookup_filter_None.
     split; move => [|]; [naive_solver| |naive_solver|naive_solver].
     destruct (C !! t'); naive_solver.
   Qed.
@@ -1746,7 +1751,7 @@ Section Memory.
     cell_addins t m Ce (<[t:= m]> Ce).
   Proof.
     constructor.
-    inversion ADD; subst; simpl in *.
+    inversion ADD as [DISJ]; subst; simpl in *.
     specialize (LE t).
     inversion LE as [? m1 LE1 Eq1 Eq2|]; last done. subst.
     symmetry in Eq2. apply cell_cut_lookup_Some in Eq2 as [Eq2 Le'].
@@ -1774,9 +1779,9 @@ Section Memory.
   Proof.
     apply map_eq=>t. rewrite -memory_lookup_cell /mem_cut /mem_cut_filter.
     symmetry. case EQ : (filter _ _ !! _).
-    - move:EQ=>/map_filter_lookup_Some /=. destruct (V!!wl)=>[/=|[_ []]].
+    - move:EQ=>/map_lookup_filter_Some /=. destruct (V !!w l)=>[/=|[_ []]].
       by rewrite cell_cut_lookup_Some -memory_lookup_cell.
-    - move:EQ=>/map_filter_lookup_None /=. destruct (V!!wl)=>//=.
+    - move:EQ=>/map_lookup_filter_None /=. destruct (V !!w l)=>//=.
       rewrite cell_cut_lookup_None -memory_lookup_cell=>-[|]; [auto|].
       case: (M !! (l, t)); eauto.
   Qed.
@@ -1808,8 +1813,8 @@ Section Memory.
       <[𝑚.(mloc) := (<[𝑚.(mto) := 𝑚.(mbase)]> (cell_cut 𝑚.(mto) (M1 !!c 𝑚.(mloc))))]>
       (mem_cut M1 𝓝).
   Proof.
-    apply map_eq => l. inversion ADD. rewrite -mem_cut_insert.
-    inversion_clear ADD0. subst. by rewrite cell_cut_insert.
+    apply map_eq => l. inversion ADD as [?? ADD']. rewrite -mem_cut_insert.
+    inversion_clear ADD'. subst. by rewrite cell_cut_insert.
   Qed.
 
   Lemma mem_cut_list_addins_na M1 M2 𝑚s 𝓝
@@ -1820,7 +1825,8 @@ Section Memory.
     mem_cut M2 (alloc_new_na 𝓝 𝑚s) = alloc_new_mem (mem_cut M1 𝓝) 𝑚s.
   Proof.
     revert M2 IN.
-    induction 𝑚s as [|𝑚 𝑚s IH] => M2; inversion 1; subst; first done. simpl.
+    induction 𝑚s as [|𝑚 𝑚s IH] => M2;
+    inversion 1 as [|????? NEXT ADD]; subst; first done.
     rewrite (mem_cut_addins_na _ _ _ _ _ _ _ ADD)
             -(mem_list_addins_old _ _ _ _ NEXT);
       last by apply mem_list_disj_cons_rest.

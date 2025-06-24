@@ -117,27 +117,27 @@ Section ThreadView.
     intros [][][][]. apply threadView_eq; by apply: (anti_symm (⊑)).
   Qed.
   Next Obligation.
-    move => ??. split; simpl; try solve_lat.
+    intros [] []; split; simpl; [|by apply lat_join_sqsubseteq_l..].
     move => ?. rewrite lookup_join. by apply lat_join_sqsubseteq_l.
   Qed.
   Next Obligation.
-    move => ??. split; simpl; try solve_lat.
+    intros [] []; split; simpl; [|by apply lat_join_sqsubseteq_r..].
     move => ?. rewrite lookup_join. by apply lat_join_sqsubseteq_r.
   Qed.
   Next Obligation.
-    intros ??? [][]. split; simpl; try solve_lat.
+    intros ??? [][]. split; simpl; [|by apply lat_join_lub..].
     move => ?. rewrite lookup_join. apply lat_join_lub; auto.
   Qed.
   Next Obligation.
-    move => ??. split; simpl; try solve_lat.
+    intros [] []; split; simpl; [|by apply lat_meet_sqsubseteq_l..].
     move => ?. rewrite lookup_meet. by apply lat_meet_sqsubseteq_l.
   Qed.
   Next Obligation.
-    move => ??. split; simpl; try solve_lat.
+    intros [] []; split; simpl; [|by apply lat_meet_sqsubseteq_r..].
     move => ?. rewrite lookup_meet. by apply lat_meet_sqsubseteq_r.
   Qed.
   Next Obligation.
-    intros ??? [][]. split; simpl; try solve_lat.
+    intros ??? [][]. split; simpl; [|by apply lat_meet_glb..].
     move => ?. rewrite lookup_meet. apply lat_meet_glb; auto.
   Qed.
 
@@ -199,17 +199,28 @@ Section ThreadView.
     (acq' := if decide (Relaxed ⊑ o) then 𝓥.(acq) ⊔ V ⊔ R else 𝓥.(acq) ⊔ V)
     := (mkTView 𝓥.(rel) 𝓥.(frel) cur' acq' _ _ _ _).
   Next Obligation.
-    intros. apply bool_decide_pack. etrans; [apply rel_dom|f_equiv; subst cur'].
-    case_match; solve_lat.
+    intros ???? cur'.
+    apply bool_decide_pack. etrans; [apply rel_dom|f_equiv; subst cur'].
+    case_match; last apply lat_join_sqsubseteq_l.
+    etrans; apply lat_join_sqsubseteq_l.
   Qed.
   Next Obligation.
-    intros. apply bool_decide_pack=>l. rewrite rel_cur /cur'. case_match; solve_lat.
+    intros ???? cur'.
+    apply bool_decide_pack=>l. rewrite rel_cur /cur'.
+    case_match; last apply lat_join_sqsubseteq_l.
+    cbn. etrans; apply lat_join_sqsubseteq_l.
   Qed.
   Next Obligation.
-    intros. apply bool_decide_pack. rewrite frel_cur /cur'. case_match; solve_lat.
+    intros ???? cur'.
+    apply bool_decide_pack. rewrite frel_cur /cur'.
+    case_match; last apply lat_join_sqsubseteq_l.
+    etrans; apply lat_join_sqsubseteq_l.
   Qed.
   Next Obligation.
-    intros. apply bool_decide_pack. destruct o; rewrite /cur' /acq' /= cur_acq; solve_lat.
+    intros ? o ?? cur' acq'.
+    apply bool_decide_pack.
+    destruct o; rewrite /cur' /acq' /= cur_acq; try done.
+    apply lat_join_sqsubseteq_l.
   Qed.
 
   Inductive read_helper 𝓥 (o: memOrder) l t tr (R: view) : threadView → Prop :=
@@ -243,9 +254,11 @@ Section ThreadView.
     Next Obligation.
       intros. apply bool_decide_pack=>l'. destruct (decide (l = l')) as [<-|].
       - rewrite lookup_insert /V' rel_cur' /Vra. case_match; solve_lat.
-      - rewrite lookup_insert_ne // rel_cur. solve_lat.
+      - rewrite lookup_insert_ne // rel_cur. cbn. apply lat_join_sqsubseteq_l.
     Qed.
-    Next Obligation. intros. apply bool_decide_pack. rewrite frel_cur. solve_lat. Qed.
+    Next Obligation.
+      intros. apply bool_decide_pack. rewrite frel_cur. apply lat_join_sqsubseteq_l.
+    Qed.
     Next Obligation. intros. apply bool_decide_pack. by rewrite cur_acq. Qed.
 
     Definition write_Rw Rr :=
@@ -286,7 +299,9 @@ Section ThreadView.
     (READ: read_helper 𝓥 o l t tr R 𝓥'):
     𝓥 ⊑ 𝓥'.
   Proof.
-    inversion READ. subst V cur' acq'. constructor=>//=; clear; case_match; solve_lat.
+    inversion READ as [? ?? cur' acq']. subst cur' acq'.
+    constructor=>//=; clear; case_match; try apply lat_join_sqsubseteq_l;
+      (etrans; apply lat_join_sqsubseteq_l).
   Qed.
 
   Lemma write_helper_tview_sqsubseteq 𝓥 𝓥' o l t Rr Rw
@@ -294,9 +309,10 @@ Section ThreadView.
     𝓥 ⊑ 𝓥'.
   Proof.
     inversion_clear WRITE.
-    constructor; (try solve_lat) => l'.
+    constructor; simpl; [|done|apply lat_join_sqsubseteq_l..].
+    intros l'.
     case (decide (l' = l)) => [->|?]; [rewrite lookup_insert|by rewrite lookup_insert_ne].
-    case: (rel 𝓥 !! l) => [?|]; solve_lat.
+    case: (rel 𝓥 !! l) => [?|//]. cbn; apply lat_join_sqsubseteq_l.
   Qed.
 
   Lemma read_helper_closed_tview 𝓥 𝓥' o l t tr R M
@@ -304,7 +320,7 @@ Section ThreadView.
     (CLOSED: 𝓥 ∈ M) (CR: R ∈ M) (SOME: ∃ m, M !! (l, t) = Some m):
     𝓥' ∈ M.
   Proof.
-    inversion READ. subst.
+    inversion READ as [?? V cur' acq']. subst.
     have ?: {[l := [{ t,∅,∅,{[tr]} }] ]} ∈ M.
     { move => ??.
       rewrite /view_lookup_write fmap_Some.
@@ -324,7 +340,7 @@ Section ThreadView.
   Lemma read_helper_view_relaxed_1 {l t tr 𝓥 𝓥' V}
     (RH : read_helper 𝓥 Relaxed l t tr V 𝓥'):
     V ⊑ 𝓥'.(acq).
-  Proof. inversion RH; simpl in *. solve_lat. Qed.
+  Proof. inversion RH; simpl in *. apply lat_join_sqsubseteq_r. Qed.
 
   Lemma read_helper_view_relaxed {l t tr 𝓥 𝓥' oV1 oV2}
     (RH : read_helper 𝓥 Relaxed l t tr (default ∅ oV2) 𝓥')
@@ -335,7 +351,7 @@ Section ThreadView.
   Lemma read_helper_view_acq_1 {l t tr 𝓥 𝓥' V}
     (RH : read_helper 𝓥 AcqRel l t tr V 𝓥'):
     V ⊑ 𝓥'.(cur).
-  Proof. inversion RH; simpl in *. by solve_lat. Qed.
+  Proof. inversion RH; simpl in *. apply lat_join_sqsubseteq_r. Qed.
 
   Lemma read_helper_view_acq {l t tr 𝓥 𝓥' oV1 oV2}
     (RH : read_helper 𝓥 AcqRel l t tr (default ∅ oV2) 𝓥')
@@ -346,7 +362,7 @@ Section ThreadView.
   Lemma read_helper_view_sc_1 l t tr 𝓥 𝓥' V
     (RH : read_helper 𝓥 SeqCst l t tr V 𝓥'):
     V ⊑ 𝓥'.(cur).
-  Proof. inversion RH; simpl in *. by solve_lat. Qed.
+  Proof. inversion RH; simpl in *. apply lat_join_sqsubseteq_r. Qed.
 
   Lemma read_helper_view_sc l t tr 𝓥 𝓥' oV1 oV2
     (RH : read_helper 𝓥 SeqCst l t tr (default ∅ oV2) 𝓥')
@@ -382,7 +398,7 @@ Section ThreadView.
     (MADD: memory_addins 𝑚 M1 M2)
     (CLOSED: 𝓥 ∈ M1) : 𝓥' ∈ M2.
   Proof.
-    inversion WRITE. clear H0.
+    inversion WRITE.
     have INM2: ∀ ws, {[𝑚.(mloc) := [{ 𝑚.(mto), ws ,∅,∅ }] ]} ∈ M2.
     { move => ???.
       rewrite /view_lookup_write fmap_Some.
@@ -416,7 +432,7 @@ Section ThreadView.
     (MWRITE: memory_write M1 𝑚 M2)
     (CLOSED: 𝓥 ∈ M1) : 𝓥' ∈ M2.
   Proof.
-    inversion WRITE. clear H0.
+    inversion WRITE.
     have INM2: ∀ ws, {[𝑚.(mloc) := [{ 𝑚.(mto), ws ,∅,∅ }] ]} ∈ M2.
     { move => ???.
       rewrite /view_lookup_write fmap_Some.
@@ -454,11 +470,17 @@ Section ThreadView.
   Lemma write_helper_read_write_relaxed' {𝓥 l o t Rr Rw 𝓥'}
     (WH: write_helper 𝓥 o l t Rr Rw 𝓥') (RLX: Relaxed ⊑ o) :
     Some Rr ⊑ Rw.
-  Proof. inversion_clear WH. rewrite /write_Rw /= decide_True //. solve_lat. Qed.
+  Proof.
+    inversion_clear WH. rewrite /write_Rw /= decide_True //.
+    cbn. apply lat_join_sqsubseteq_r.
+  Qed.
   Lemma write_helper_read_write_relaxed {𝓥 l o t Rr Rw 𝓥'}
     (WH: write_helper 𝓥 o l t Rr Rw 𝓥') (RLX: Relaxed ⊑ o) :
     Rr ⊑ default ∅ Rw.
-  Proof. inversion_clear WH. rewrite /write_Rw /= decide_True //. solve_lat. Qed.
+  Proof.
+    inversion_clear WH. rewrite /write_Rw /= decide_True //.
+    cbn. apply lat_join_sqsubseteq_r.
+  Qed.
 
   Lemma write_helper_read_write_relaxed_inv 𝓥 l o t Rr Rw 𝓥'
     (WH: write_helper 𝓥 o l t Rr Rw 𝓥') (RLX: Relaxed ⊑ o) :
@@ -582,7 +604,7 @@ Section ThreadView.
     (CLOSED: 𝓥1 ∈ M1) : 𝓥2 ∈ M2.
   Proof.
     revert 𝓥1 𝓥2 M1 M2 CLOSED MALL VALL.
-    induction 𝑚s; move => 𝓥1 𝓥2 M1 M2 CLOSED MALL VALL.
+    induction 𝑚s as [|a 𝑚s IH]; move => 𝓥1 𝓥2 M1 M2 CLOSED MALL VALL.
     - inversion VALL. inversion MALL. by subst.
     - inversion VALL. inversion MALL. subst.
       assert (NONE': ∀ (n' : nat) 𝑚, 𝑚s !! n' = Some 𝑚 → mrel (mbase 𝑚) = None).
@@ -597,7 +619,7 @@ Section ThreadView.
     (ALLOC: alloc_helper 𝑚s 𝓥 𝓥') :
     𝓥 ⊑ 𝓥'.
   Proof.
-    induction ALLOC; first by auto.
+    induction ALLOC as [|????? ALLOC IH WRITE]; first by auto.
     apply write_helper_tview_sqsubseteq in WRITE. etrans; eauto.
   Qed.
 
@@ -607,7 +629,7 @@ Section ThreadView.
   Proof.
     move : 𝓥2 ALLOC.
     induction 𝑚s as [|𝑚 𝑚s IH] => 𝓥3 ALLOC 𝑚'; first by inversion 1.
-    inversion_clear ALLOC.
+    inversion_clear ALLOC as [|????? NEXT WRITE].
     move => /elem_of_cons [->|In].
     - inversion WRITE. rewrite view_lookup_w_join view_lookup_w_insert.
       solve_lat.
@@ -622,7 +644,7 @@ Section ThreadView.
   Proof.
     move : 𝓥2 ALLOC.
     induction 𝑚s as [|𝑚 𝑚s IH] => 𝓥3 ALLOC 𝑚'; first by inversion 1.
-    inversion_clear ALLOC.
+    inversion_clear ALLOC as [|????? NEXT WRITE].
     move => /elem_of_cons [->|In].
     - inversion WRITE. rewrite view_lookup_aw_join view_lookup_aw_insert.
       solve_lat.
@@ -637,7 +659,7 @@ Section ThreadView.
   Proof.
     move : 𝓥2 ALLOC.
     induction 𝑚s as [|𝑚 𝑚s IH] => 𝓥3 ALLOC 𝑚'; first by inversion 1.
-    inversion_clear ALLOC.
+    inversion_clear ALLOC as [|????? NEXT WRITE].
     move => /elem_of_cons [->|In].
     - inversion WRITE. rewrite view_lookup_nr_join view_lookup_nr_insert.
       solve_lat.
@@ -652,7 +674,7 @@ Section ThreadView.
   Proof.
     move : 𝓥2 ALLOC.
     induction 𝑚s as [|𝑚 𝑚s IH] => 𝓥3 ALLOC 𝑚'; first by inversion 1.
-    inversion_clear ALLOC.
+    inversion_clear ALLOC as [|????? NEXT WRITE].
     move => /elem_of_cons [->|In].
     - inversion WRITE. rewrite view_lookup_ar_join view_lookup_ar_insert.
       solve_lat.
@@ -665,8 +687,8 @@ Section ThreadView.
     (UPDATE : alloc_helper 𝑚s 𝓥1 𝓥2) (NONE: ∀ 𝑚, 𝑚 ∈ 𝑚s → l ≠ 𝑚.(mloc)):
     𝓥1.(cur) !! l = 𝓥2.(cur) !! l.
   Proof.
-    induction UPDATE; first done.
-    rewrite IHUPDATE.
+    induction UPDATE as [|????? UPDATE IH WRITE ]; first done.
+    rewrite IH.
     - inversion WRITE. rewrite lookup_join lookup_insert_ne; last first.
       { move => ?. eapply NONE; [by left|done]. }
       by rewrite lookup_empty right_id_L.
@@ -677,8 +699,8 @@ Section ThreadView.
     (UPDATE : alloc_helper 𝑚s 𝓥1 𝓥2) (NONE: ∀ 𝑚, 𝑚 ∈ 𝑚s → l ≠ 𝑚.(mloc)):
     𝓥1.(rel) !! l = 𝓥2.(rel) !! l.
   Proof.
-    induction UPDATE; first done.
-    rewrite IHUPDATE.
+    induction UPDATE as [|????? UPDATE IH WRITE ]; first done.
+    rewrite IH.
     - inversion WRITE. rewrite /= lookup_insert_ne //.
       move => ?. eapply NONE; [by left|done].
     - move => 𝑚' ?. apply NONE. by right.

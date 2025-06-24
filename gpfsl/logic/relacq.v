@@ -263,6 +263,26 @@ Section RelAcqProp.
   Qed.
 
   (** Acquire modality *)
+  Lemma acq_objectively_intro P tid :
+    <obj> P ==∗ ▽{tid} P.
+  Proof.
+    unseal. iIntros "obj".
+    iExists ∅. rewrite -view_at_objectively. iFrame "obj".
+    rewrite (_: (◯ to_latT (∅: threadView) : authR _) = ε) //.
+    rewrite -embed_bupd. by iApply own_unit.
+  Qed.
+
+  Lemma acq_True_intro tid : ⊢|==> ▽{tid} True.
+  Proof. iApply acq_objectively_intro. by iIntros "!>". Qed.
+
+  Lemma acq_sep_objectively P Q tid :
+    ▽{tid} P ∗ <obj> Q ⊢ ▽{tid} (P ∗ Q).
+  Proof.
+    unseal. iIntros "[acq obj]".
+    iDestruct "acq" as (𝓥) "[own P]".
+    iExists 𝓥. iFrame "own P". by rewrite -view_at_objectively.
+  Qed.
+
   Lemma acq_mono_objectively P Q tid :
     ▽{tid} P ∗ <obj> (P -∗ Q) ⊢ ▽{tid} Q.
   Proof.

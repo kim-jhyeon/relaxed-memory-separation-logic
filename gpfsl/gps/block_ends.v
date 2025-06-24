@@ -28,12 +28,12 @@ Section Mblock_ends.
     move => k'.
     destruct (mblock_ends (<[k:=v]> m) !! k') as [v'|] eqn:HK.
     - rewrite /mblock_ends in HK.
-      apply map_filter_lookup_Some in HK as [HK%lookup_insert_Some ALL].
+      apply map_lookup_filter_Some in HK as [HK%lookup_insert_Some ALL].
       rewrite (_: (<[k:=v]> (mblock_ends m)) !! k' = Some v'); first done.
       destruct HK as [[? ?]|[ ? ?]].
       + subst k' v'. by apply lookup_insert.
       + rewrite lookup_insert_ne; last done.
-        apply map_filter_lookup_Some. split; first done.
+        apply map_lookup_filter_Some. split; first done.
         move => k0 v0 IN NE. apply ALL; last done.
         rewrite lookup_insert_ne; first done.
         move => ?. subst k0. by rewrite FRESH in IN.
@@ -72,7 +72,7 @@ Section Mblock_ends.
   Proof.
     apply map_eq => i.
     destruct (mblock_ends m !! i) as [a|] eqn:Ha.
-    - move : Ha. rewrite !map_filter_lookup_Some.
+    - move : Ha. rewrite !map_lookup_filter_Some.
       move => [Hi FA].
       have ?: k ≠ i by naive_solver.
       split; [by rewrite lookup_insert_ne|].
@@ -81,7 +81,7 @@ Section Mblock_ends.
       + subst k'. rewrite lookup_insert in Hk'. inversion Hk'. subst v'.
         move => _. by apply nL.
       + apply FA. by rewrite lookup_insert_ne in Hk'.
-    - move : Ha. rewrite !map_filter_lookup_None => Hi.
+    - move : Ha. rewrite !map_lookup_filter_None => Hi.
       right. move => v' Hv'.
       case (decide (k = i)) => ?;
         [subst i; rewrite lookup_insert in Hv'
@@ -109,12 +109,12 @@ Section Mblock_ends.
       rewrite lookup_insert_ne in Hk'; [by apply nR|done]. }
     f_equal. apply map_eq => i.
     destruct (mblock_ends m !! i) as [a|] eqn:Ha.
-    - move : Ha. rewrite !map_filter_lookup_Some.
+    - move : Ha. rewrite !map_lookup_filter_Some.
       move => [Hi FA]. split; [done|].
       move => k' v' /=. case (decide (k' = k)) => ?.
       + subst k'. rewrite lookup_insert => [[?]] _. subst v'. by apply nL.
       + rewrite lookup_insert_ne; [apply FA|done].
-    - move : Ha. rewrite !map_filter_lookup_None.
+    - move : Ha. rewrite !map_lookup_filter_None.
       move => [?|FAi]; [by left|].
       right => vi Hi FA. apply (FAi _ Hi). clear FAi.
       move => k' v' /=. case (decide (k' = k)) => ?.
@@ -138,11 +138,11 @@ Section Mblock_ends.
       [subst i; rewrite lookup_insert
       |rewrite lookup_insert_ne;
         [destruct (delete k' (mblock_ends m) !! i) as [a|] eqn:Ha|done]].
-    - apply map_filter_lookup_Some.
+    - apply map_lookup_filter_Some.
       split; first by rewrite lookup_insert.
       move => k1 v1 Hk1 ?. rewrite lookup_insert_ne in Hk1; [|done].
       by apply nR.
-    - move : Ha. rewrite lookup_delete_Some 2!map_filter_lookup_Some.
+    - move : Ha. rewrite lookup_delete_Some 2!map_lookup_filter_Some.
       move => [Hv' [Hi FA]]. split; first by rewrite lookup_insert_ne.
       move => k1 v1 /= Hk1 ?.
       case (decide (k1 = k)) => ?;
@@ -150,7 +150,7 @@ Section Mblock_ends.
         |rewrite lookup_insert_ne in Hk1; [by apply FA|done]].
       inversion Hk1. subst v1.
       move => HR1. by have ? := (PART _ _ _ _ _ _ Hi In HR1 sL).
-    - move : Ha. rewrite lookup_delete_None 2!map_filter_lookup_None.
+    - move : Ha. rewrite lookup_delete_None 2!map_lookup_filter_None.
       move => [?|[NONE|FA]].
       + right. move => a. rewrite lookup_insert_ne; [|done].
         move => Hi FAi. subst k'.
@@ -178,7 +178,7 @@ Section Mblock_ends.
   Proof.
     apply map_eq => i.
     destruct (delete k' (mblock_ends m) !! i) as [a|] eqn:Ha.
-    - move : Ha. rewrite lookup_delete_Some 2!map_filter_lookup_Some.
+    - move : Ha. rewrite lookup_delete_Some 2!map_lookup_filter_Some.
       move => [Hv' [Hi FA]]. split.
       { rewrite lookup_insert_ne; [done|].
         move => ?. subst i. by rewrite NIn in Hi. }
@@ -188,7 +188,7 @@ Section Mblock_ends.
         |rewrite lookup_insert_ne in Hk1; [by apply FA|done]].
       inversion Hk1. subst v1. clear Hk1. move => HR1.
       by have ? := (PART _ _ _ _ _ _ Hi In HR1 sL).
-    - move : Ha. rewrite lookup_delete_None 2!map_filter_lookup_None.
+    - move : Ha. rewrite lookup_delete_None 2!map_lookup_filter_None.
       move => [?|[NONE|FA]].
       + right => a. subst k'.
         case (decide (k = i)) => ?;
@@ -259,12 +259,12 @@ Section Gmblock_ends.
     Ψ k v ∗ ([∗ map] k' ↦ v' ∈ mblock_ends R m, Ψ k' v')
     ⊢ ([∗ map] k' ↦ v' ∈ mblock_ends R (<[k := v]> m), Ψ k' v').
   Proof using All.
-    rewrite -big_sepM_insert; last (apply map_filter_lookup_None; by left).
+    rewrite -big_sepM_insert; last (apply map_lookup_filter_None; by left).
     apply: big_sepM_subseteq. inversion BI; subst.
-    - apply insert_subseteq, map_filter_lookup_None. by left.
+    - apply insert_subseteq, map_lookup_filter_None. by left.
     - apply insert_mono, delete_subseteq.
     - done.
     - etrans; [apply delete_subseteq|].
-      apply insert_subseteq, map_filter_lookup_None. by left.
+      apply insert_subseteq, map_lookup_filter_None. by left.
   Qed.
 End Gmblock_ends.

@@ -14,11 +14,14 @@ From gpfsl.examples.omo Require Import omo omo_preds append_only_loc.
 
 Require Import iris.prelude.options.
 
+Local Instance frame_exist_instantiate_disabled :
+  FrameInstantiateExistDisabled := {}.
+
 Class tseqG Σ := TSeqG {
-  tseq_omoGeneralG :> omoGeneralG Σ;
-  tseq_omoG :> omoSpecificG Σ tseq_event tseq_state;
-  tseq_aolocG :> appendOnlyLocG Σ;
-  tseq_ticketsG :> inG Σ (setUR nat);
+  #[local] tseq_omoGeneralG :: omoGeneralG Σ;
+  #[local] tseq_omoG :: omoSpecificG Σ tseq_event tseq_state;
+  #[local] tseq_aolocG :: appendOnlyLocG Σ;
+  #[local] tseq_ticketsG :: inG Σ (setUR nat);
 }.
 
 Definition tseqΣ : gFunctors := #[omoGeneralΣ; omoSpecificΣ tseq_event tseq_state; appendOnlyLocΣ; GFunctor (setUR nat)].

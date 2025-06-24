@@ -79,8 +79,7 @@ Section ex.
     iMod (own_alloc (●E false ⋅ ◯E false)) as (γ2) "[Tokγ22 Tokγ21]";
       [apply excl_auth_valid|].
     iMod (inv_alloc N' _ (ExInv γg γ1 γ2) with "[Hex Tokγ12 Tokγ22]") as "#II".
-    { iNext; iExists ∅; iFrame.
-      iExists false, false. rewrite /list_max_2 /=. by iFrame. }
+    { iNext; iExists ∅; iFrame. rewrite /list_max_2 //=. }
 
     iDestruct (view_at_intro True%I with "[//]") as (V0) "[#sV0 _]".
     wp_apply (wp_fork with "[Tokγ11]"); [done|..].
@@ -198,7 +197,7 @@ Section ex.
       iMod "Hclose" as "_".
       iDestruct "Hown" as (b1' b2') "[Hown >[%Hsize %Eqb1]]".
       iMod ("Close" with "[Hown EI]") as "_".
-      { iNext. iExists G2'. iFrame. iExists b1', b2'. by iFrame. }
+      { iNext. iExists G2'. iFrame. done. }
 
       iIntros "!>". iApply "Post". iPureIntro.
 

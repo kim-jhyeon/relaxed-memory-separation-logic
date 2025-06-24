@@ -16,12 +16,12 @@ From gpfsl.examples.omo Require Import omo omo_preds append_only_loc.
 Require Import iris.prelude.options.
 
 Class seqG Σ := SeqG {
-  seq_omoGeneralG :> omoGeneralG Σ;
-  seq_omoG :> omoSpecificG Σ seq_event seq_state;
-  seq_tseqG :> omoSpecificG Σ tseq_event tseq_state;
-  seq_aolocG :> appendOnlyLocG Σ;
-  seq_data_gvarG :> ghost_varG Σ Z;
-  seq_ticketG :> inG Σ (setUR nat);
+  #[local] seq_omoGeneralG :: omoGeneralG Σ;
+  #[local] seq_omoG :: omoSpecificG Σ seq_event seq_state;
+  #[local] seq_tseqG :: omoSpecificG Σ tseq_event tseq_state;
+  #[local] seq_aolocG :: appendOnlyLocG Σ;
+  #[local] seq_data_gvarG :: ghost_varG Σ Z;
+  #[local] seq_ticketG :: inG Σ (setUR nat);
 }.
 
 Definition seqΣ : gFunctors := #[omoGeneralΣ; omoSpecificΣ seq_event seq_state; omoSpecificΣ tseq_event tseq_state; appendOnlyLocΣ; ghost_varΣ Z; GFunctor (setUR nat)].

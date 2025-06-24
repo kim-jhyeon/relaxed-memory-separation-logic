@@ -48,7 +48,7 @@ Definition dom_list `{Countable K} {A: Type} (m: gmap K A) : list K :=
 Lemma dom_list_correct `{Countable K} {A: Type} (m: gmap K A) :
   ∀ k, k ∈ dom_list m ↔ (∃ v, m !! k = Some v).
 Proof.
-  intro. rewrite /dom_list elem_of_list_fmap.
+  intro k. rewrite /dom_list elem_of_list_fmap.
   setoid_rewrite <-elem_of_map_to_list. split.
   - move=>[[k' v]] /= [<-] ?. by exists v.
   - move=>[v] ?. by exists (k,v).

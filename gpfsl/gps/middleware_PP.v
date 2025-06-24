@@ -38,7 +38,7 @@ Section PP.
   Qed.
 
   Lemma GPS_PPInv_own_loc_prim b γ :
-    ▷?b GPS_PPInv γ -∗ ∃ C, ▷?b own_loc_prim l 1 C.
+    ▷?b GPS_PPInv γ ⊢ ∃ C, ▷?b own_loc_prim l 1 C.
   Proof.
     rewrite GPS_PPInv_eq /GPS_PPInv_def gps_inv_own_loc_prim.
     iDestruct 1 as (C) "?". iExists C. iNext. by iFrame.
@@ -231,9 +231,7 @@ Section PP.
                     ⌜∃ vl, v' = #vl ∧ lit_comparable lr vl⌝)%I in
     let VS : vProp :=
       (∀ t' s', ⌜s ⊑ s' ∧ t ⊑ t'⌝ -∗
-        ((<obj> ∀ l' : loc, ⌜l' ≠ lr⌝ -∗ ▷ F γ t' s' #l' -∗
-                ▷ |={E, El l'}=> ∃ q' C', ▷ <subj> own_loc_prim l' q' C') ∗
-          (<obj> (▷ F γ t' s' #lr ={E}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
+        ((<obj> (▷ F γ t' s' #lr ={E}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
           (P -∗ ▷ Q2 t' s' ={E}=∗ ∃ s'', ⌜s' ⊑ s''⌝ ∗
             (∀ t , ⌜(t' < t)%positive⌝ -∗ ▷ GPS_Reader l t s'' vw γ ={E}=∗
                 (<obj> (▷ Q1 t' s' ={E}=∗ ▷ F_read γ t' s' #lr)) ∗
@@ -271,8 +269,7 @@ Section PP.
         iIntros "VS". iIntros (t' s') "Le". iSpecialize ("VS" with "Le").
         iSplit; [rewrite bi.and_elim_l|by rewrite bi.and_elim_r].
         iDestruct "VS" as "[VS1 $]". iIntros "!>".
-        rewrite monPred_objectively_elim.
-        iIntros (l') "NE F !>". iApply ("VS1" with "NE F"). } clear VSC VSW.
+        rewrite monPred_objectively_elim. done. } clear VSC VSW.
         iIntros "!>" (b v' s' t' V' V'') "([%Lets %LeV] & #sV'' & I & CASE)".
         rewrite view_join_unfold.
         iApply ("Post" $! b t' s' v'). iFrame (Lets) "I".
@@ -296,8 +293,7 @@ Section PP.
         iIntros "VS". iIntros (t' s') "Le". iSpecialize ("VS" with "Le").
         iSplit; [rewrite bi.and_elim_l|by rewrite bi.and_elim_r].
         iDestruct "VS" as "[VS1 $]". iIntros "!>".
-        rewrite monPred_objectively_elim.
-        iIntros (l') "NE F !>". iApply ("VS1" with "NE F"). } clear VSC VSW.
+        rewrite monPred_objectively_elim. done. } clear VSC VSW.
         iIntros "!>" (b v' s' t' V' V'') "([%Lets %LeV] & #sV'' & I & CASE)".
         rewrite view_join_unfold.
         iApply ("Post" $! b t' s' v'). iFrame (Lets) "I".
@@ -324,9 +320,7 @@ Section PP.
                     ⌜∃ vl, v' = #vl ∧ lit_comparable lr vl⌝)%I in
     let VS : vProp :=
       (∀ t' s', ⌜s ⊑ s' ∧ t ⊑ t'⌝ -∗
-        ((<obj> ∀ l' : loc, ⌜l' ≠ lr⌝ -∗ ▷ F γ t' s' #l'
-                ={E}=∗ ∃ q', ▷ l' ↦{q'} -) ∗
-          (<obj> (▷ F γ t' s' #lr ={E}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
+        ((<obj> (▷ F γ t' s' #lr ={E}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
           (P -∗ ▷ Q2 t' s' ={E}=∗ ∃ s'', ⌜s' ⊑ s''⌝ ∗
             (∀ t , ⌜(t' < t)%positive⌝ -∗ ▷ GPS_Reader l t s'' vw γ ={E}=∗
                 (<obj> (▷ Q1 t' s' ={E}=∗ ▷ F_read γ t' s' #lr)) ∗
@@ -356,17 +350,11 @@ Section PP.
     case decide => ?.
     - iIntros (t' s') "Le'". iSpecialize ("VS" with "Le'").
       iSplit; [rewrite bi.and_elim_l|by rewrite bi.and_elim_r].
-      iDestruct "VS" as "[VS $]".
-      iIntros "!>" (l') "NEq F !>". rewrite monPred_objectively_elim.
-      iMod ("VS" with "NEq F") as (q') ">Hq'". iIntros "!>". iExists _.
-      iApply (own_loc_any_own_loc_prim_subjectively with "Hq'").
+      iDestruct "VS" as "[VS $]". done.
     - iApply (rel_mono with "VS").
       iIntros "VS" (t' s') "Le'". iSpecialize ("VS" with "Le'").
       iSplit; [rewrite bi.and_elim_l|by rewrite bi.and_elim_r].
-      iDestruct "VS" as "[VS $]".
-      iIntros "!>" (l') "NEq F !>". rewrite monPred_objectively_elim.
-      iMod ("VS" with "NEq F") as (q') ">Hq'". iIntros "!>". iExists _.
-      iApply (own_loc_any_own_loc_prim_subjectively with "Hq'").
+      iDestruct "VS" as "[VS $]". done.
   Qed.
 End PP.
 

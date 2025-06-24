@@ -15,6 +15,9 @@ From gpfsl.examples.omo Require Import omo omo_preds append_only_loc.
 
 Require Import iris.prelude.options.
 
+Local Instance frame_exist_instantiate_disabled :
+  FrameInstantiateExistDisabled := {}.
+
 (** Prove that Treiber stack satisfies the compositional linearizability
   specifications *)
 
@@ -607,7 +610,7 @@ Proof.
   have LTpseVV2 : pseV.(sync) ⊑ V2 by solve_lat.
 
   (* Leak the new head node (if any) *)
-  rewrite (_ : ∀ on vs, StackNodes on vs -∗ StackNodes on vs ∗
+  rewrite (_ : ∀ on vs, StackNodes on vs ⊢ StackNodes on vs ∗
     if on is Some n
     then ∃ q onn, (n >> next) ↦{q} #(oloc_to_lit onn)
     else emp); last first.

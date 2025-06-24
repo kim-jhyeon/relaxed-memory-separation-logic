@@ -37,14 +37,14 @@ Lemma cbends_ins_extend_subseteq_1 t m t' m' (C: cell)
   mblock_ends cell_adj (<[t:=m]>C) ⊆
   <[t:=m]> (delete t' (mblock_ends cell_adj C)).
 Proof.
-  have IN' : C !! t' = Some m' by move : IN => /map_filter_lookup_Some [].
-  inversion INS; clear INS; subst.
+  have IN' : C !! t' = Some m' by move : IN => /map_lookup_filter_Some [].
+  inversion INS as [??? sR nL|???? k' nR sL|??? nR nL sR|???? k' ? sL sR]; clear INS; subst.
   - exfalso. by eapply nL.
   - rewrite /cell_adj /= in sL. rewrite (_: k' = t'); [done|lia].
   - exfalso. by eapply nL.
   - rewrite /cell_adj /= in sL. rewrite (_: k' = t'); [|lia].
     apply insert_subseteq. rewrite lookup_delete_None. right.
-    rewrite map_filter_lookup_None. by left.
+    rewrite map_lookup_filter_None. by left.
 Qed.
 
 Lemma cbends_ins_extend_subseteq t m t' m' (C: cell)
@@ -65,8 +65,8 @@ Lemma cbends_ins_top_eq_1 (t: time) m t' m' (C: cell)
   mblock_ends cell_adj (<[t:=m]>C) =
   <[t:=m]> (delete t' (mblock_ends cell_adj C)).
 Proof.
-  have IN' : C !! t' = Some m' by move : IN => /map_filter_lookup_Some [].
-  inversion INS; clear INS; subst.
+  have IN' : C !! t' = Some m' by move : IN => /map_lookup_filter_Some [].
+  inversion INS as [??? sR nL|???? k' nR sL|??? nR nL sR|???? k' ? sL sR]; clear INS; subst.
   - exfalso. by eapply nL.
   - rewrite /cell_adj /= in sL. rewrite (_: k' = t'); [done|lia].
   - exfalso. by eapply nL.

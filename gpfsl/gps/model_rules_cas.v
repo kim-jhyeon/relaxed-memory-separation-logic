@@ -40,10 +40,11 @@ Section CAS.
     iIntros "rBE rD F Fr".
     have ?: t' ≠ t. { lia. }
     have HLN: delete t' (cbends ζ) !! t = None.
-    { rewrite lookup_delete_ne; [by apply map_filter_lookup_None; left|done]. }
+    { rewrite lookup_delete_ne; [by apply map_lookup_filter_None; left|done]. }
     have Letx: (tx ≤ t)%positive by lia.
     have INS := cbends_ins_update t (v,V) ζ FRt.
-    inversion INS; subst; simpl in *;
+    inversion INS as [???? nL sR|m k ? B k' ? sL nR In|???? nL nR |m k ? B k' ? sL sR In];
+      subst; simpl in *;
       match goal with
       | H : context[_ = mblock_ends _ _] |- _ => rename H into EqM
       end.
@@ -53,7 +54,7 @@ Section CAS.
       + rewrite /resBE /gps_res {2}/cbends -EqM big_sepM_insert //=
                 (decide_True _ _ Letx) fn_lookup_insert. iFrame "F".
         iApply (big_sepM_mono with "rBE") => t0 ? /lookup_delete_Some
-          [_ /map_filter_lookup_Some [Eq _]].
+          [_ /map_lookup_filter_Some [Eq _]].
         rewrite fn_lookup_insert_ne; [done|]. intros <-. by rewrite FRt in Eq.
       + iApply (big_sepM_subseteq _ (<[t':=(v',V')]> (ζ ∖ cbends ζ))).
         { rewrite {1}/cbends -EqM. etrans; [by apply difference_insert_subseteq|].
@@ -69,7 +70,7 @@ Section CAS.
       rewrite Eqt' in In. apply Some_inj in In as <-. iSplitL "rBE".
       + rewrite /resBE /gps_res {2}/cbends -EqM.
         iApply (big_sepM_mono with "rBE") => t0 ? /lookup_delete_Some
-          [_ /map_filter_lookup_Some [Eq _]].
+          [_ /map_lookup_filter_Some [Eq _]].
         rewrite fn_lookup_insert_ne; [done|]. intros <-. by rewrite FRt in Eq.
       + rewrite /resD /gps_res {2}/cbends -EqM.
         rewrite (difference_delete _ _ _ (v',V')); [|by rewrite lookup_insert_ne].
@@ -78,7 +79,7 @@ Section CAS.
         rewrite (decide_True _ _ Letx') fn_lookup_insert_ne; [|done].
         iSplitL "Fr"; [by iFrame "Fr"|].
         rewrite -insert_difference'; last first.
-        { apply map_filter_lookup_None. by left. }
+        { apply map_lookup_filter_None. by left. }
         rewrite big_sepM_insert; last first.
         { apply lookup_difference_None. by left. }
         rewrite (decide_True _ _ Letx) fn_lookup_insert.
@@ -184,7 +185,7 @@ Section CAS.
       destruct ((cbends ζ) !! t) as [vV|] eqn:Eqtm.
       - rewrite /resBE /gps_res (big_sepM_lookup _ _ _ _ Eqtm).
         assert (vV = (v, V1)) as ->.
-        { move : Eqtm => /map_filter_lookup_Some [Eqtm _]. rewrite Eqv in Eqtm.
+        { move : Eqtm => /map_lookup_filter_Some [Eqtm _]. rewrite Eqv in Eqtm.
           by inversion Eqtm. }
         destruct isEx;
           [destruct IS as (? & -> & Lettt); rewrite /= decide_True; [|lia]
@@ -259,7 +260,7 @@ Section CAS.
 
       (* get full interpretation *)
       have Eqm': cbends ζ !! t' = Some (#vr,Vr).
-      { apply map_filter_lookup_Some. split; [done|].
+      { apply map_lookup_filter_Some. split; [done|].
         move => /= t1 m1 Eqm1 NEqt1 Eqf. rewrite /cell_adj /= in Eqf.
         by rewrite Eqf FR in Eqm1. }
       rewrite /resBE /gps_res (big_sepM_delete _ _ _ _ Eqm') /=.
@@ -454,7 +455,7 @@ Section CAS.
       destruct ((cbends ζ) !! t) as [vV|] eqn:Eqtm.
       - rewrite /resBE /gps_res (big_sepM_lookup _ _ _ _ Eqtm).
         assert (vV = (v, V1)) as ->.
-        { move : Eqtm => /map_filter_lookup_Some [Eqtm _]. rewrite Eqv in Eqtm.
+        { move : Eqtm => /map_lookup_filter_Some [Eqtm _]. rewrite Eqv in Eqtm.
           by inversion Eqtm. }
         destruct isEx;
           [destruct IS as (? & -> & Lettt); rewrite /= decide_True; [|lia]
@@ -529,7 +530,7 @@ Section CAS.
       iSpecialize ("VS" $! t' (μ t') with "[%//]"). rewrite bi.and_elim_l.
       (* get full interpretation *)
       have Eqm': cbends ζ !! t' = Some (#vr,Vr).
-      { apply map_filter_lookup_Some. split; [done|].
+      { apply map_lookup_filter_Some. split; [done|].
         move => /= t1 m1 Eqm1 NEqt1 Eqf. rewrite /cell_adj /= in Eqf.
         by rewrite Eqf FR in Eqm1. }
 
@@ -571,7 +572,7 @@ Section CAS.
       iAssert (@{Vw} GPS_Reader l t s vw γ)%I with "[SY2]" as "#PSY'".
       { iApply (view_at_mono' with "SY2"); [done|].
         iApply (view_at_mono with "[SS']"); [reflexivity|..|].
-        - rewrite ENC. apply GPS_Reader_from_sync_singleton.
+        - rewrite ENC. iApply GPS_Reader_from_sync_singleton.
         - by iFrame "Gs'". }
 
       have LeVrw : Vs V Vrel ow ⊔ Vr ⊑ Vw.
@@ -827,11 +828,7 @@ Section CAS.
                   ⌜∃ vl, v = #vl ∧ lit_comparable vr vl⌝) ∗
         @{Vs V Vrel ow}
           (∀ t' s', ⌜sc ⊑ s' ∧ tc ⊑ t'⌝ -∗
-            ((if vr is LitLoc lr
-              then <obj> ∀ l' : loc, ⌜l' ≠ lr⌝ -∗ ▷ F γ t' s' #l'
-                      ={E,E'}=∗ ▷|={E', (El l')}=> ∃ q' C', ▷ <subj> l' p↦{q'} C'
-              else emp) ∗
-              (<obj> (▷ F γ t' s' #vr ={E}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
+            ((<obj> (▷ F γ t' s' #vr ={E}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
               (P -∗ ▷ Q2 t' s' ={E}=∗ ∃ s'', ⌜s' ⊑ s''⌝ ∗
                   (∀ t , ⌜(t' < t)%positive⌝ -∗ ▷ GPS_Reader l t s'' vw γ ={E}=∗
                     (<obj> (▷ Q1 t' s' ={E}=∗ ▷ F_read γ t' s' #vr)) ∗
@@ -895,7 +892,7 @@ Section CAS.
       destruct ((cbends ζ) !! t) as [vV|] eqn:Eqtm.
       - rewrite /resBE /gps_res (big_sepM_lookup _ _ _ _ Eqtm).
         assert (vV = (v, V1)) as ->.
-        { move : Eqtm => /map_filter_lookup_Some [Eqtm _]. rewrite Eqv in Eqtm.
+        { move : Eqtm => /map_lookup_filter_Some [Eqtm _]. rewrite Eqv in Eqtm.
           by inversion Eqtm. }
         rewrite decide_True; [|done]. by iDestruct ("Comp" with "[$rB//]") as %?.
       - have Eqtm2: (ζ ∖ cbends ζ) !! t = Some (v,V1)
@@ -963,10 +960,10 @@ Section CAS.
       have Exts: sc ⊑ μ t' by apply (SS _ _ _ _ Eqsc Eqst').
 
       iSpecialize ("VS" $! t' (μ t') with "[%//]"). rewrite bi.and_elim_l.
-      iDestruct "VS" as "(VS0 & VS1 & VS2)".
+      iDestruct "VS" as "[VS0 VS1]".
       (* get full interpretation *)
       have Eqm': cbends ζ !! t' = Some (#v',Vr).
-      { apply map_filter_lookup_Some. split; [done|].
+      { apply map_lookup_filter_Some. split; [done|].
         move => /= t1 m1 Eqm1 NEqt1 Eqf. rewrite /cell_adj /= in Eqf.
         by rewrite Eqf FR in Eqm1. }
 
@@ -976,10 +973,10 @@ Section CAS.
 
       iIntros (->) "S1".
       rewrite view_at_objective_iff.
-      iMod (view_at_objectively _ Vr with "VS1 [F]") as "[Q1 Q2]".
+      iMod (view_at_objectively _ Vr with "VS0 [F]") as "[Q1 Q2]".
       { by iNext; iFrame. }
-      iSpecialize ("VS2" with "P").
-      iMod (view_at_mono_2 _ (Vs V Vrel ow ⊔ Vr) with "VS2 [$Q2]")
+      iSpecialize ("VS1" with "P").
+      iMod (view_at_mono_2 _ (Vs V Vrel ow ⊔ Vr) with "VS1 [$Q2]")
         as (s Exts') "VS". { solve_lat. }
       iIntros "!>". iExists ∅. iSplit; [done|].
       iIntros "(_ & _ & SY2) #sV'' [VS' sVw]".
@@ -1102,7 +1099,7 @@ Section CAS.
                 _ E E' (λ _, ↑histN) P Q Q1 Q2 R SUB1 SUB2
               with "[$sV $Hrel $P $Comp VS $I $R]"); [done..| |].
     { iApply (view_at_mono with "VS"); [done|].
-      iIntros "VS" (t' s') "Sub". rewrite left_id. by iApply "VS". }
+      iIntros "VS" (t' s') "Sub". by iApply "VS". }
     iIntros "!>" (b v' s' t' V' V'') "(s & F & I & CASE)".
     iApply "Post". by iFrame.
   Qed.
@@ -1123,9 +1120,7 @@ Section CAS.
                   ⌜∃ vl, v = #vl ∧ lit_comparable lr vl⌝)∗
         @{Vs V Vrel ow}
           (∀ t' s', ⌜sc ⊑ s' ∧ tc ⊑ t'⌝ -∗
-            ((<obj> ∀ l' : loc, ⌜l' ≠ lr⌝ -∗ ▷ F γ t' s' #l'
-                ={E,E'}=∗ ▷|={E', (El l')}=> ∃ q' C', ▷ <subj> l' p↦{q'} C') ∗
-             (<obj> (▷ F γ t' s' #lr ={E}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
+            ((<obj> (▷ F γ t' s' #lr ={E}=∗ ▷ Q1 t' s' ∗ ▷ Q2 t' s')) ∗
              (P -∗ ▷ Q2 t' s' ={E}=∗ ∃ s'', ⌜s' ⊑ s''⌝ ∗
                 (∀ t , ⌜(t' < t)%positive⌝ -∗ ▷ GPS_Reader l t s'' vw γ ={E}=∗
                     (<obj> (▷ Q1 t' s' ={E}=∗ ▷ F_read γ t' s' #lr)) ∗

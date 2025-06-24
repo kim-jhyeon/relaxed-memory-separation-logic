@@ -194,7 +194,7 @@ Qed.
 
 Lemma remove_last (v : Z) l : v ∈ removelast l → v ∈ l.
 Proof.
-  induction l as [|?? IH]; auto; simpl.
+  induction l as [|? l IH]; auto; simpl.
   destruct l; [set_solver|]. intros [->|]%elem_of_cons; apply elem_of_cons; auto.
 Qed.
 
@@ -233,7 +233,7 @@ Proof.
   - apply set_Forall_singleton.
     rewrite list_lookup_middle; last done.
     eexists; split; eauto; split; auto.
-    intros ? Hin; simpl.
+    intros j Hin; simpl.
     destruct (H j) as (? & ? & ? & ?); auto.
     by apply set_to_Lt.
   - apply (set_Forall_impl _ _ _ H). intros ? (?&?&?&?).
@@ -430,7 +430,7 @@ Section SequentialQueue.
       { unfold run_queue in *; by rewrite -UNMATCHG. }
       unfold run_queue.
       rewrite -UNMATCHG Forall_forall.
-      intros ? Ine.
+      intros x Ine.
       rewrite -> merge_in_list in Ine.
       have xInG: x ∈ to_set G.(Es).
       { set_solver + Ine. }

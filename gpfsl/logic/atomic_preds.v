@@ -181,7 +181,7 @@ Proof.
   move => EqN => /(_ t m EqN) => VAL.
   destruct (mval m) eqn:EqV; [|done|].
   - exists #☠. apply toAbsHist_lookup_state_inv; [rewrite EqV; constructor | done].
-  - exists v. apply toAbsHist_lookup_state_inv; [rewrite EqV; constructor | done].
+  - eexists. apply toAbsHist_lookup_state_inv; [rewrite EqV; constructor | done].
 Qed.
 
 Lemma toAbsHist_lookup_None C Va t :
@@ -278,7 +278,7 @@ Proof.
     { eapply lookup_weaken; [done|by rewrite -EQ1 -EQ2]. }
     specialize (toAbsHist_lookup_message _ _ _ _ _ IS2) as (m & ? & MV & ?).
     exists t, m. split; [|split]; last done; last by inversion MV.
-    apply map_filter_lookup_Some. split; [done|].
+    apply map_lookup_filter_Some. split; [done|].
     simpl. eapply elem_of_dom_2. rewrite EQ1. eassumption. }
   eapply alloc_local_mono; [|done..].
   apply map_filter_subseteq.
@@ -290,7 +290,7 @@ Proof.
   move => [NE1 [C1 [Eq1 ND1]]]. split; [done|].
   set C2 : cell := (filter (λ kv, kv.1 ∈ dom ζ2) C1).
   exists C2. split; last first.
-  { intros t m Eq. apply map_filter_lookup_Some in Eq as [].
+  { intros t m Eq. apply map_lookup_filter_Some in Eq as [].
     by eapply ND1. }
   apply map_eq. intros t.
   destruct (ζ2 !! t) as [[v V]|] eqn: EqvV; rewrite EqvV.
@@ -300,8 +300,8 @@ Proof.
     apply toAbsHist_lookup_message in Eq' as (m & Eq' & VAL & EqV).
     rewrite EqV.
     apply toAbsHist_lookup_state_inv; [done|].
-    apply map_filter_lookup_Some_2; [done|]. simpl. by eapply elem_of_dom_2.
-  - symmetry. apply toAbsHist_lookup_None, map_filter_lookup_None_2.
+    apply map_lookup_filter_Some_2; [done|]. simpl. by eapply elem_of_dom_2.
+  - symmetry. apply toAbsHist_lookup_None, map_lookup_filter_None_2.
     right. simpl. intros _ _. by apply not_elem_of_dom.
 Qed.
 
@@ -318,13 +318,13 @@ Qed.
 Lemma good_hist_good_absHist C ζ Va (EQ : ζ = toAbsHist C Va) :
   good_hist C → good_absHist ζ Va.
 Proof.
-  destruct 1. rewrite /good_absHist.
+  destruct 1 as [GA GN GA1 GA2]. rewrite /good_absHist.
   have ND : no_dealloc C.
   { rewrite /no_dealloc. intros t m IS VAL.
-    apply good_alloc. rewrite /cell_deallocated.
-    by rewrite (good_dealloc_max t m). }
+    apply GA. rewrite /cell_deallocated.
+    by rewrite (GA2 t m). }
   split; [|by exists C].
-  apply (gmap_top_nonempty (flip (⊑))) in good_nempty as (t & m & MSG).
+  apply (gmap_top_nonempty (flip (⊑))) in GN as (t & m & MSG).
   apply gmap_top_lookup in MSG.
   destruct (toAbsHist_lookup_Some _ Va _ _ MSG ND) as [v MSG'].
   intros ->. rewrite -EQ in MSG'.
@@ -397,14 +397,14 @@ Proof.
 Qed.
 
 Lemma AtomicPtsTo_exclusive_obj l γ1 ζ1 md1 γ2 ζ2 md2 V1 V2 :
-  @{V1} AtomicPtsTo l γ1 ζ1 md1 -∗ @{V2} AtomicPtsTo l γ2 ζ2 md2 -∗ False.
+  @{V1} AtomicPtsTo l γ1 ζ1 md1 ⊢ @{V2} AtomicPtsTo l γ2 ζ2 md2 -∗ False.
 Proof.
   rewrite AtomicPtsTo_eq.
   iIntros "[% H1] [% H2]". iApply (AtomicPtsToX_exclusive_obj with "H1 H2").
 Qed.
 
 Lemma AtomicPtsTo_exclusive l γ1 ζ1 md1 γ2 ζ2 md2:
-  AtomicPtsTo l γ1 ζ1 md1 -∗ AtomicPtsTo l γ2 ζ2 md2 -∗ False.
+  AtomicPtsTo l γ1 ζ1 md1 ⊢ AtomicPtsTo l γ2 ζ2 md2 -∗ False.
 Proof. apply view_at_wand_lr, AtomicPtsTo_exclusive_obj. Qed.
 
 (** SeenLocal and SyncLocal *)
@@ -467,7 +467,7 @@ Qed.
 
 Lemma SeenLocal_SyncLocal_singleton l t v V :
   let ζ := {[t := (v, V)]} in
-  ⊒V -∗ SeenLocal l ζ -∗ SyncLocal l ζ : vProp.
+  ⊒V ⊢ SeenLocal l ζ -∗ SyncLocal l ζ : vProp.
 Proof.
   iIntros (ζ) "SV SL". rewrite /SeenLocal /SyncLocal.
   iIntros (t0 V0 Eq0). rewrite seen_view_seen_time.
@@ -580,7 +580,7 @@ Proof.
 Qed.
 
 Lemma AtomicSeen_mono l γ ζ1 ζ2 (NE: ζ2 ≠ ∅) (SUB: ζ2 ⊆ ζ1) :
-  l sn⊒{γ} ζ1 -∗ l sn⊒{γ} ζ2.
+  l sn⊒{γ} ζ1 ⊢ l sn⊒{γ} ζ2.
 Proof.
   rewrite AtomicSeen_eq. iIntros "(SL & SR & Va)". iDestruct "Va" as (Va ?) "NA".
   iSplit; last iSplit.
@@ -609,7 +609,7 @@ Proof.
 Qed.
 
 Lemma AtomicSeen_join l γ ζ ζ' :
-  l sn⊒{γ} ζ -∗ l sn⊒{γ} ζ' -∗ l sn⊒{γ} (ζ ∪ ζ').
+  l sn⊒{γ} ζ ⊢ l sn⊒{γ} ζ' -∗ l sn⊒{γ} (ζ ∪ ζ').
 Proof.
   rewrite AtomicSeen_eq. iIntros "(SL1 & SR1 & Va1) (SL2 & SR2 & Va2)".
   iDestruct "Va1" as (Va) "(% & NL & Va1)".
@@ -626,30 +626,30 @@ Lemma AtomicSeen_join' l γ ζ ζ' :
 Proof. apply bi.wand_elim_l', AtomicSeen_join. Qed.
 
 Lemma AtomicPtsToX_AtomicSeen_latest l γ t ζ ζ' m V V' :
-  @{V} AtomicPtsToX l γ t ζ m -∗ @{V'} l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  @{V} AtomicPtsToX l γ t ζ m ⊢ @{V'} l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof.
   rewrite AtomicPtsToX_eq AtomicSeen_eq.
   iDestruct 1 as (?????) "(_&_&_&_&SA&_)". iIntros "(_ & R & _)".
   by iDestruct (at_auth_reader_latest with "[$SA] [$R]") as %?.
 Qed.
 Lemma AtomicPtsToX_AtomicSeen_latest_1 l γ t ζ ζ' m V :
-  @{V} AtomicPtsToX l γ t ζ m -∗ l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  @{V} AtomicPtsToX l γ t ζ m ⊢ l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof. apply view_at_wand_r, AtomicPtsToX_AtomicSeen_latest. Qed.
 Lemma AtomicPtsToX_AtomicSeen_latest_2 l γ t ζ ζ' m :
-  AtomicPtsToX l γ t ζ m -∗ l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  AtomicPtsToX l γ t ζ m ⊢ l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof. apply view_at_wand_lr, AtomicPtsToX_AtomicSeen_latest. Qed.
 
 Lemma AtomicPtsTo_AtomicSeen_latest l γ ζ ζ' m V V' :
-  @{V} AtomicPtsTo l γ ζ m -∗ @{V'} l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  @{V} AtomicPtsTo l γ ζ m ⊢ @{V'} l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof.
   rewrite AtomicPtsTo_eq view_at_exist. apply bi.exist_elim => ?.
   by apply AtomicPtsToX_AtomicSeen_latest.
 Qed.
 Lemma AtomicPtsTo_AtomicSeen_latest_1 l γ ζ ζ' m V :
-  @{V} AtomicPtsTo l γ ζ m -∗ l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  @{V} AtomicPtsTo l γ ζ m ⊢ l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof. apply view_at_wand_r, AtomicPtsTo_AtomicSeen_latest. Qed.
 Lemma AtomicPtsTo_AtomicSeen_latest_2 l γ ζ ζ' m :
-  AtomicPtsTo l γ ζ m -∗ l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  AtomicPtsTo l γ ζ m ⊢ l sn⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof. apply view_at_wand_lr, AtomicPtsTo_AtomicSeen_latest. Qed.
 
 Lemma AtomicSeen_union_equiv l γ ζ1 ζ2 V1 V2 :
@@ -707,7 +707,7 @@ Qed.
 
 Lemma AtomicSeen_AtomicSync_singleton l γ t v V :
   let ζ := {[t := (v, V)]} in
-  ⊒V -∗ l sn⊒{γ} ζ -∗ l sy⊒{γ} ζ.
+  ⊒V ⊢ l sn⊒{γ} ζ -∗ l sy⊒{γ} ζ.
 Proof.
   rewrite AtomicSync_eq AtomicSeen_eq /AtomicSync_def /AtomicSeen_def.
   iIntros "SV [SL $]".
@@ -715,10 +715,10 @@ Proof.
 Qed.
 
 Lemma AtomicPtsToX_AtomicSync l γ t ζ m :
-  AtomicPtsToX l γ t ζ m -∗ l sy⊒{γ} ζ.
+  AtomicPtsToX l γ t ζ m ⊢ l sy⊒{γ} ζ.
 Proof.
   rewrite AtomicPtsToX_eq AtomicSync_eq.
-  iDestruct 1 as (?????) "(F & ($ & ? & ? & NL) & ? & ? & (W & SW & NA) & _)".
+  iDestruct 1 as (C Va rsa rsn ws) "(F & ($ & ? & ? & NL) & ? & ? & (W & SW & NA) & _)".
   iDestruct "F" as %(GH & EQ & IS & ND). iSplitL "W".
   - by iApply (at_auth_writer_fork_at_reader with "W").
   - iExists Va. iFrame. iDestruct (NaLocal_seen with "NL") as "$".
@@ -726,17 +726,17 @@ Proof.
     move => EqE. move : IS. by rewrite EqE => [[?]].
 Qed.
 Lemma AtomicPtsToX_AtomicSeen l γ t ζ m :
-  AtomicPtsToX l γ t ζ m -∗ l sn⊒{γ} ζ.
+  AtomicPtsToX l γ t ζ m ⊢ l sn⊒{γ} ζ.
 Proof. rewrite AtomicPtsToX_AtomicSync. by apply AtomicSync_AtomicSeen. Qed.
 
 Lemma AtomicPtsTo_AtomicSync l γ ζ m :
-  AtomicPtsTo l γ ζ m -∗ l sy⊒{γ} ζ.
+  AtomicPtsTo l γ ζ m ⊢ l sy⊒{γ} ζ.
 Proof.
   rewrite AtomicPtsTo_eq. apply bi.exist_elim => ?.
   by apply AtomicPtsToX_AtomicSync.
 Qed.
 Lemma AtomicPtsTo_AtomicSeen l γ ζ m :
-  AtomicPtsTo l γ ζ m -∗ l sn⊒{γ} ζ.
+  AtomicPtsTo l γ ζ m ⊢ l sn⊒{γ} ζ.
 Proof. rewrite AtomicPtsTo_AtomicSync. by apply AtomicSync_AtomicSeen. Qed.
 
 Lemma AtomicSync_join l γ ζ ζ' :
@@ -753,56 +753,56 @@ Proof.
 Qed.
 
 Lemma AtomicPtsTo_AtomicSync_latest l γ ζ ζ' m V V' :
-  @{V} AtomicPtsTo l γ ζ m -∗ @{V'} l sy⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  @{V} AtomicPtsTo l γ ζ m ⊢ @{V'} l sy⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof.
   iIntros "P C". iApply (AtomicPtsTo_AtomicSeen_latest with "P").
   by rewrite AtomicSync_AtomicSeen.
 Qed.
 Lemma AtomicPtsTo_AtomicSync_latest_1 l γ ζ ζ' m V :
-  @{V} AtomicPtsTo l γ ζ m -∗ l sy⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  @{V} AtomicPtsTo l γ ζ m ⊢ l sy⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof. apply view_at_wand_r, AtomicPtsTo_AtomicSync_latest. Qed.
 Lemma AtomicPtsTo_AtomicSync_latest_2 l γ ζ ζ' m :
-  AtomicPtsTo l γ ζ m -∗ l sy⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  AtomicPtsTo l γ ζ m ⊢ l sy⊒{γ} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof. apply view_at_wand_lr, AtomicPtsTo_AtomicSync_latest. Qed.
 
 (* AtomicSWriter *)
-Lemma AtomicSWriter_AtomicSync l γ ζ : l sw⊒{γ} ζ -∗ l sy⊒{γ} ζ.
+Lemma AtomicSWriter_AtomicSync l γ ζ : l sw⊒{γ} ζ ⊢ l sy⊒{γ} ζ.
 Proof. rewrite AtomicSWriter_eq. iDestruct 1 as "([$ _] & _)". Qed.
 
-Lemma AtomicSWriter_AtomicSeen l γ ζ : l sw⊒{γ} ζ -∗ l sn⊒{γ} ζ.
+Lemma AtomicSWriter_AtomicSeen l γ ζ : l sw⊒{γ} ζ ⊢ l sn⊒{γ} ζ.
 Proof. rewrite -AtomicSync_AtomicSeen. by apply AtomicSWriter_AtomicSync. Qed.
 
 Lemma AtomicSWriter_exclusive_obj l γ ζ1 ζ2 V1 V2:
-  @{V1} l sw⊒{γ} ζ1 -∗ @{V2} l sw⊒{γ} ζ2 -∗ False.
+  @{V1} l sw⊒{γ} ζ1 ⊢ @{V2} l sw⊒{γ} ζ2 -∗ False.
 Proof.
   rewrite AtomicSWriter_eq. iIntros "[[_ W1] _] [[_ W2] _]".
   by iDestruct (at_writer_exclusive with "[$W1] [$W2]") as %?.
 Qed.
 Lemma AtomicSWriter_exclusive l γ ζ1 ζ2 :
-  l sw⊒{γ} ζ1 -∗ l sw⊒{γ} ζ2 -∗ False.
+  l sw⊒{γ} ζ1 ⊢ l sw⊒{γ} ζ2 -∗ False.
 Proof. apply view_at_wand_lr, AtomicSWriter_exclusive_obj. Qed.
 
 Lemma at_writer_AtomicSeen_latest l γ ζ1 ζ2 V2 :
-  ⎡ at_writer γ ζ2 ⎤ -∗ @{V2} l sn⊒{γ} ζ1 -∗ ⌜ζ1 ⊆ ζ2⌝.
+  ⎡ at_writer γ ζ2 ⎤ ⊢ @{V2} l sn⊒{γ} ζ1 -∗ ⌜ζ1 ⊆ ζ2⌝.
 Proof.
   rewrite AtomicSeen_eq. iIntros "W (_ & R & _)".
   by iDestruct (at_writer_latest with "W [$R]") as %?.
 Qed.
 Lemma at_writer_AtomicSeen_latest_1 l γ ζ1 ζ2 :
-  ⎡ at_writer γ ζ2 ⎤ -∗ l sn⊒{γ} ζ1 -∗ ⌜ζ1 ⊆ ζ2⌝.
+  ⎡ at_writer γ ζ2 ⎤ ⊢ l sn⊒{γ} ζ1 -∗ ⌜ζ1 ⊆ ζ2⌝.
 Proof.
   apply view_at_wand_lr. intros. rewrite view_at_objective_iff.
   by apply at_writer_AtomicSeen_latest.
 Qed.
 
 Lemma AtomicSWriter_latest_obj l γ ζ1 ζ2 V1 V2 :
-  @{V1} l sw⊒{γ} ζ2 -∗ @{V2} l sn⊒{γ} ζ1 -∗ ⌜ζ1 ⊆ ζ2⌝.
+  @{V1} l sw⊒{γ} ζ2 ⊢ @{V2} l sn⊒{γ} ζ1 -∗ ⌜ζ1 ⊆ ζ2⌝.
 Proof.
   rewrite AtomicSWriter_eq. iIntros "[[_ W] _]".
   iApply (at_writer_AtomicSeen_latest with "[$W]").
 Qed.
 Lemma AtomicSWriter_latest l γ ζ1 ζ2 :
-  l sw⊒{γ} ζ2 -∗ l sn⊒{γ} ζ1 -∗ ⌜ζ1 ⊆ ζ2⌝.
+  l sw⊒{γ} ζ2 ⊢ l sn⊒{γ} ζ1 -∗ ⌜ζ1 ⊆ ζ2⌝.
 Proof. apply view_at_wand_lr, AtomicSWriter_latest_obj. Qed.
 
 Lemma AtomicSWriter_AtomicPtsToX_NonSW_excluded_obj
@@ -817,35 +817,35 @@ Qed.
 
 Lemma AtomicSWriter_AtomicPtsToX_is_SW
   l γ ζ1 t2 ζ2 mode V1 V2 :
-  @{V1} l sw⊒{γ} ζ1 -∗ @{V2} AtomicPtsToX l γ t2 ζ2 mode -∗ ⌜ mode = SingleWriter ⌝.
+  @{V1} l sw⊒{γ} ζ1 ⊢ @{V2} AtomicPtsToX l γ t2 ζ2 mode -∗ ⌜ mode = SingleWriter ⌝.
 Proof.
   iIntros "W P". destruct mode; [done|..];
     by iDestruct (AtomicSWriter_AtomicPtsToX_NonSW_excluded_obj with "W P") as %?.
 Qed.
 Lemma AtomicSWriter_AtomicPtsToX_is_SW_1
   l γ ζ1 t2 ζ2 mode V2 :
-  l sw⊒{γ} ζ1 -∗ @{V2} AtomicPtsToX l γ t2 ζ2 mode -∗ ⌜ mode = SingleWriter ⌝.
+  l sw⊒{γ} ζ1 ⊢ @{V2} AtomicPtsToX l γ t2 ζ2 mode -∗ ⌜ mode = SingleWriter ⌝.
 Proof. by apply view_at_wand_l, AtomicSWriter_AtomicPtsToX_is_SW. Qed.
 Lemma AtomicSWriter_AtomicPtsToX_is_SW_2
   l γ ζ1 t2 ζ2 mode :
-  l sw⊒{γ} ζ1 -∗ AtomicPtsToX l γ t2 ζ2 mode -∗ ⌜ mode = SingleWriter ⌝.
+  l sw⊒{γ} ζ1 ⊢ AtomicPtsToX l γ t2 ζ2 mode -∗ ⌜ mode = SingleWriter ⌝.
 Proof. by apply view_at_wand_lr, AtomicSWriter_AtomicPtsToX_is_SW. Qed.
 
 
 Lemma AtomicSWriter_AtomicPtsTo_NonSW_excluded_obj
   l γ ζ1 ζ2 mode (NSW: mode ≠ SingleWriter) V1 V2 :
-  @{V1} l sw⊒{γ} ζ1 -∗ @{V2} AtomicPtsTo l γ ζ2 mode -∗ False.
+  @{V1} l sw⊒{γ} ζ1 ⊢ @{V2} AtomicPtsTo l γ ζ2 mode -∗ False.
 Proof.
   rewrite AtomicPtsTo_eq. iIntros "H1 [% H2]".
   by iApply (AtomicSWriter_AtomicPtsToX_NonSW_excluded_obj with "H1 H2").
 Qed.
 Lemma AtomicSWriter_AtomicPtsTo_NonSW_excluded
   l γ ζ1 ζ2 mode (NSW: mode ≠ SingleWriter) :
-  l sw⊒{γ} ζ1 -∗ AtomicPtsTo l γ ζ2 mode -∗ False.
+  l sw⊒{γ} ζ1 ⊢ AtomicPtsTo l γ ζ2 mode -∗ False.
 Proof. by apply view_at_wand_lr, AtomicSWriter_AtomicPtsTo_NonSW_excluded_obj. Qed.
 
 Lemma AtomicSWriter_CASerX_excluded l γ ζ1 ζ2 t q2 V1 V2 :
-  @{V1} l sw⊒{γ} ζ1 -∗ @{V2} l casX⊒{γ,t,q2} ζ2 -∗ False.
+  @{V1} l sw⊒{γ} ζ1 ⊢ @{V2} l casX⊒{γ,t,q2} ζ2 -∗ False.
 Proof.
   rewrite AtomicSWriter_eq AtomicCASerX_eq.
   iIntros "[_ [% [E1 _]]] [_ [E2 _]]".
@@ -853,10 +853,10 @@ Proof.
     as %[?%Qp.not_add_le_l _].
 Qed.
 Lemma AtomicSWriter_CASerX_excluded_1 l γ ζ1 ζ2 t q2 V2 :
-  l sw⊒{γ} ζ1 -∗ @{V2} l casX⊒{γ,t,q2} ζ2 -∗ False.
+  l sw⊒{γ} ζ1 ⊢ @{V2} l casX⊒{γ,t,q2} ζ2 -∗ False.
 Proof. apply view_at_wand_l, AtomicSWriter_CASerX_excluded. Qed.
 Lemma AtomicSWriter_CASerX_excluded_2 l γ ζ1 ζ2 t q2 :
-  l sw⊒{γ} ζ1 -∗ l casX⊒{γ,t,q2} ζ2 -∗ False.
+  l sw⊒{γ} ζ1 ⊢ l casX⊒{γ,t,q2} ζ2 -∗ False.
 Proof. apply view_at_wand_lr, AtomicSWriter_CASerX_excluded. Qed.
 
 Lemma AtomicPtsToX_at_writer_agree l γ t1 ζ1 ζ2 mode V1 :
@@ -867,42 +867,42 @@ Proof.
 Qed.
 
 Lemma AtomicPtsToX_SWriter_agree l γ t1 ζ1 ζ2 mode V1 V2 :
-  @{V1}(AtomicPtsToX l γ t1 ζ1 mode) -∗ @{V2} l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
+  @{V1}(AtomicPtsToX l γ t1 ζ1 mode) ⊢ @{V2} l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
 Proof.
   rewrite AtomicSWriter_eq. iIntros "P [[_ W] _]".
   iApply (AtomicPtsToX_at_writer_agree with "P [$W]").
 Qed.
 Lemma AtomicPtsToX_AtomicSWriter_agree_1 l γ t1 ζ1 ζ2 mode V1 :
-  @{V1}(AtomicPtsToX l γ t1 ζ1 mode) -∗ l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
+  @{V1}(AtomicPtsToX l γ t1 ζ1 mode) ⊢ l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
 Proof. apply view_at_wand_r, AtomicPtsToX_SWriter_agree. Qed.
 Lemma AtomicPtsToX_AtomicSWriter_agree_2 l γ t1 ζ1 ζ2 mode :
-  AtomicPtsToX l γ t1 ζ1 mode -∗ l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
+  AtomicPtsToX l γ t1 ζ1 mode ⊢ l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
 Proof. apply view_at_wand_lr, AtomicPtsToX_SWriter_agree. Qed.
 
 Lemma AtomicPtsTo_SWriter_agree l γ ζ1 ζ2 mode V1 V2 :
-  @{V1}(AtomicPtsTo l γ ζ1 mode) -∗ @{V2} l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
+  @{V1}(AtomicPtsTo l γ ζ1 mode) ⊢ @{V2} l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
 Proof.
   rewrite AtomicPtsTo_eq view_at_exist. apply bi.exist_elim => ?.
   by apply AtomicPtsToX_SWriter_agree.
 Qed.
 Lemma AtomicPtsTo_AtomicSWriter_agree_1 l γ ζ1 ζ2 mode V1 :
-  @{V1}(AtomicPtsTo l γ ζ1 mode) -∗ l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
+  @{V1}(AtomicPtsTo l γ ζ1 mode) ⊢ l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
 Proof. apply view_at_wand_r, AtomicPtsTo_SWriter_agree. Qed.
 Lemma AtomicPtsTo_AtomicSWriter_agree_2 l γ ζ1 ζ2 mode :
-  AtomicPtsTo l γ ζ1 mode -∗ l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
+  AtomicPtsTo l γ ζ1 mode ⊢ l sw⊒{γ} ζ2 -∗ ⌜ζ1 = ζ2⌝.
 Proof. apply view_at_wand_lr, AtomicPtsTo_SWriter_agree. Qed.
 
 (* AtomicCASer *)
-Lemma AtomicCASerX_AtomicSeen l γ t ζ q : l casX⊒{γ,t,q} ζ -∗ l sn⊒{γ} ζ.
+Lemma AtomicCASerX_AtomicSeen l γ t ζ q : l casX⊒{γ,t,q} ζ ⊢ l sn⊒{γ} ζ.
 Proof. rewrite AtomicCASerX_eq. by iIntros "[$ _]". Qed.
-Lemma AtomicCASer_AtomicSeen l γ ζ q : l cas⊒{γ,q} ζ -∗ l sn⊒{γ} ζ.
+Lemma AtomicCASer_AtomicSeen l γ ζ q : l cas⊒{γ,q} ζ ⊢ l sn⊒{γ} ζ.
 Proof.
   rewrite AtomicCASer_eq. apply bi.exist_elim => ?.
   apply : AtomicCASerX_AtomicSeen.
 Qed.
 
 Lemma AtomicPtsToX_AtomicCASerX_latest l γ t ζ t' ζ' m q V V' :
-  @{V} AtomicPtsToX l γ t ζ m -∗ @{V'} l casX⊒{γ,t',q} ζ' -∗ ⌜ t' = t ∧ ζ' ⊆ ζ ⌝.
+  @{V} AtomicPtsToX l γ t ζ m ⊢ @{V'} l casX⊒{γ,t',q} ζ' -∗ ⌜ t' = t ∧ ζ' ⊆ ζ ⌝.
 Proof.
   rewrite AtomicCASerX_eq. iIntros "P [S [SW _]]".
   iDestruct (AtomicPtsToX_AtomicSeen_latest with  "P S") as %?.
@@ -911,23 +911,23 @@ Proof.
   by iDestruct (at_full_auth_exclusive_write_agree with "[$SA] [$SW]") as %<-.
 Qed.
 Lemma AtomicPtsToX_AtomicCASerX_latest_1 l γ t ζ t' ζ' m q V :
-  @{V} AtomicPtsToX l γ t ζ m -∗ l casX⊒{γ,t',q} ζ' -∗ ⌜ t' = t ∧ ζ' ⊆ ζ ⌝.
+  @{V} AtomicPtsToX l γ t ζ m ⊢ l casX⊒{γ,t',q} ζ' -∗ ⌜ t' = t ∧ ζ' ⊆ ζ ⌝.
 Proof. apply view_at_wand_r, AtomicPtsToX_AtomicCASerX_latest. Qed.
 Lemma AtomicPtsToX_AtomicCASerX_latest_2 l γ t ζ t' ζ' m q :
-  AtomicPtsToX l γ t ζ m -∗ l casX⊒{γ,t', q} ζ' -∗ ⌜ t' = t ∧ ζ' ⊆ ζ ⌝.
+  AtomicPtsToX l γ t ζ m ⊢ l casX⊒{γ,t', q} ζ' -∗ ⌜ t' = t ∧ ζ' ⊆ ζ ⌝.
 Proof. apply view_at_wand_lr, AtomicPtsToX_AtomicCASerX_latest. Qed.
 
 Lemma AtomicPtsTo_AtomicCASer_latest l γ ζ ζ' m q V V' :
-  @{V} AtomicPtsTo l γ ζ m -∗ @{V'} l cas⊒{γ,q} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  @{V} AtomicPtsTo l γ ζ m ⊢ @{V'} l cas⊒{γ,q} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof.
   iIntros "P C". iApply (AtomicPtsTo_AtomicSeen_latest with "P").
   by rewrite AtomicCASer_AtomicSeen.
 Qed.
 Lemma AtomicPtsTo_AtomicCASer_latest_1 l γ ζ ζ' m q V :
-  @{V} AtomicPtsTo l γ ζ m -∗ l cas⊒{γ,q} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  @{V} AtomicPtsTo l γ ζ m ⊢ l cas⊒{γ,q} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof. apply view_at_wand_r, AtomicPtsTo_AtomicCASer_latest. Qed.
 Lemma AtomicPtsTo_AtomicCASer_latest_2 l γ ζ ζ' m q :
-  AtomicPtsTo l γ ζ m -∗ l cas⊒{γ,q} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
+  AtomicPtsTo l γ ζ m ⊢ l cas⊒{γ,q} ζ' -∗ ⌜ζ' ⊆ ζ⌝.
 Proof. apply view_at_wand_lr, AtomicPtsTo_AtomicCASer_latest. Qed.
 
 Lemma AtomicCASerX_AtomicPtsToX_is_not_concurrent
@@ -962,7 +962,7 @@ Proof.
 Qed.
 
 Lemma AtomicCASerXs_join l γ t1 t2 ζ1 ζ2 q1 q2 :
-  l casX⊒{γ,t1,q1} ζ1 -∗ l casX⊒{γ,t2,q2} ζ2 -∗ l casX⊒{γ,t1,q1 + q2} (ζ1 ∪ ζ2).
+  l casX⊒{γ,t1,q1} ζ1 ⊢ l casX⊒{γ,t2,q2} ζ2 -∗ l casX⊒{γ,t1,q1 + q2} (ζ1 ∪ ζ2).
 Proof.
   rewrite AtomicCASerX_eq.
   iIntros "[S1 [SW [%vV %IS]]] [S2 [SW' %]]".
@@ -989,7 +989,7 @@ Proof.
 Qed.
 
 Lemma AtomicCASer_AtomicSeen_update_join l γ ζ q ζ' :
-  l cas⊒{γ,q} ζ -∗ l sn⊒{γ} ζ' -∗ l cas⊒{γ,q} (ζ ∪ ζ').
+  l cas⊒{γ,q} ζ ⊢ l sn⊒{γ} ζ' -∗ l cas⊒{γ,q} (ζ ∪ ζ').
 Proof.
   rewrite AtomicCASer_eq. iIntros "[%tx C] S". iExists tx.
   by iApply (AtomicCASerX_AtomicSeen_update_join with "C S").
@@ -1006,7 +1006,7 @@ Qed.
 
 (* CAS and CON *)
 Lemma AtomicPtsToX_SW_max_time l γ tx ζ m V1 V2 :
-  @{V1} AtomicPtsToX l γ tx ζ m -∗ @{V2} l sw⊒{γ} ζ -∗ ⌜ max_time tx ζ ⌝.
+  @{V1} AtomicPtsToX l γ tx ζ m ⊢ @{V2} l sw⊒{γ} ζ -∗ ⌜ max_time tx ζ ⌝.
 Proof.
   rewrite AtomicPtsToX_eq /AtomicPtsToX_def AtomicSWriter_eq /AtomicSWriter_def.
   iDestruct 1 as (C Va rsa rns ws) "(_ & _ & _ & _ & A & _)".
@@ -1014,7 +1014,7 @@ Proof.
   by iDestruct (at_full_auth_exclusive_write_agree with "[$A] [$Ex]") as %<-.
 Qed.
 Lemma AtomicPtsToX_SW_max_time_1 l γ tx ζ m V1 :
-  @{V1} AtomicPtsToX l γ tx ζ m -∗ l sw⊒{γ} ζ -∗ ⌜ max_time tx ζ ⌝.
+  @{V1} AtomicPtsToX l γ tx ζ m ⊢ l sw⊒{γ} ζ -∗ ⌜ max_time tx ζ ⌝.
 Proof. by apply view_at_wand_r, AtomicPtsToX_SW_max_time. Qed.
 
 Lemma AtomicPtsToX_is_SomeX l γ tx ζ m :
@@ -1261,9 +1261,9 @@ Proof.
 Qed.
 
 Lemma AtomicPtsTo_CON_to_SW l γ ζ :
-  l at↦{γ} ζ ==∗ l sw↦{γ} ζ ∗ l sw⊒{γ} ζ.
+  l at↦{γ} ζ ⊢ |==> l sw↦{γ} ζ ∗ l sw⊒{γ} ζ.
 Proof.
-  rewrite AtomicPtsTo_CON_CAS_1. apply bi.wand_elim_l', AtomicPtsTo_CAS_to_SW_1.
+  rewrite AtomicPtsTo_CON_CAS_1. apply bi.wand_elim_l', bi.wand_entails, AtomicPtsTo_CAS_to_SW_1.
 Qed.
 
 (* From and to non-atomic pointsto *)
@@ -1278,13 +1278,13 @@ Proof.
   intros C GH VAL.
   iIntros "(? & sVm & ? & ? & NAL & HC & AR & AW & NA)".
   iExists t, m. iFrame (VAL) "sVm".
-  iExists rsa, rsn, ws. iFrame (GH) "∗". iSplitR "NAL"; last by eauto.
+  iExists rsa, rsn, ws. iFrame (GH) "∗".
   iStopProof. constructor => V. iPureIntro. intros ?.
   exists t, m. split; last split; [by rewrite lookup_singleton|by inversion VAL|done].
 Qed.
 
 Lemma from_own_loc_na l q v Vinit :
-  ⊒Vinit -∗ l ↦{q} v -∗
+  ⊒Vinit ⊢ l ↦{q} v -∗
   ∃ t m rsa ws rsn Va,
   let C := {[t := m]} in
   ⌜good_hist C ∧ memval_val_rel m.(mval) v ∧ Vinit ⊑ Va⌝ ∗
@@ -1404,7 +1404,7 @@ Proof.
       * apply map_non_empty_singleton.
       * exists {[t := m]}. split; [done|].
         move => ?? /lookup_singleton_Some [? <-]. by inversion VAL.
-    + iExists t. iFrame. iPureIntro. rewrite Eqζ. split.
+    + iPureIntro. rewrite Eqζ. split.
       * rewrite lookup_insert. by eexists.
       * move => t1 [VV1 /lookup_singleton_Some [<-//]].
   - iExists {[t := m]}, Va, rsa, rsn, ws. iFrame "SA". iFrame "#∗".
@@ -1414,7 +1414,7 @@ Proof.
 Qed.
 
 Lemma AtomicPtsToX_from_na_cofinite_rel_view l v (G : gset gname) P :
-  P -∗ l ↦ v ==∗
+  P ⊢ l ↦ v ==∗
   ∃ γ t V, ⌜γ ∉ G⌝ ∗ ⊒V ∗ @{V} P ∗
            let ζ := {[t := (v,V)]} in @{V} l sw⊒{γ} ζ ∗ @{V} l swX↦{γ,t} ζ.
 Proof.
@@ -1425,7 +1425,7 @@ Proof.
   iIntros "!>". iExists γ, t, V. by iFrame (FR) "sV P Pts".
 Qed.
 Lemma AtomicPtsToX_from_na_cofinite_rel l v (G : gset gname) P :
-  P -∗ l ↦ v ==∗ ∃ γ t V, ⌜γ ∉ G⌝ ∗ ⊒V ∗ @{V} P ∗
+  P ⊢ l ↦ v ==∗ ∃ γ t V, ⌜γ ∉ G⌝ ∗ ⊒V ∗ @{V} P ∗
                   let ζ := {[t := (v,V)]} in l sw⊒{γ} ζ ∗ l swX↦{γ,t} ζ.
 Proof.
   iIntros "P NA".
@@ -1445,7 +1445,7 @@ Proof.
   iIntros "!>". iExists γ, t, V. by iFrame.
 Qed.
 Lemma AtomicPtsToX_from_na_rel_view l v P :
-  P -∗ l ↦ v ==∗ ∃ γ t V, ⊒V ∗ @{V} P ∗
+  P ⊢ l ↦ v ==∗ ∃ γ t V, ⊒V ∗ @{V} P ∗
             let ζ := {[t := (v,V)]} in @{V} l sw⊒{γ} ζ ∗ @{V} l swX↦{γ,t} ζ.
 Proof.
   iIntros "P N".
@@ -1454,7 +1454,7 @@ Proof.
   iIntros "!>". iExists γ, t, V. by iFrame.
 Qed.
 Lemma AtomicPtsToX_from_na_rel l v P :
-  P -∗ l ↦ v ==∗ ∃ γ t V, ⊒V ∗ @{V} P ∗
+  P ⊢ l ↦ v ==∗ ∃ γ t V, ⊒V ∗ @{V} P ∗
             let ζ := {[t := (v,V)]} in l sw⊒{γ} ζ ∗ l swX↦{γ,t} ζ.
 Proof.
   iIntros "P N".
@@ -1466,18 +1466,18 @@ Lemma AtomicPtsToX_from_na l v :
   l ↦ v ==∗ ∃ γ t V, ⊒V ∗
             let ζ := {[t := (v,V)]} in l sw⊒{γ} ζ ∗ l swX↦{γ,t} ζ.
 Proof.
-  rewrite (AtomicPtsToX_from_na_cofinite l v ∅). apply bupd_mono.
-  iDestruct 1 as (γ t V) "[_ E]". eauto.
+  iIntros "P". iMod (AtomicPtsToX_from_na_cofinite _ _ ∅ with "P") as "P".
+  iDestruct "P" as (γ t V) "[_ E]". eauto.
 Qed.
 
 Lemma AtomicPtsTo_from_na_cofinite_rel l v (G : gset gname) P :
-  P -∗ l ↦ v ==∗ ∃ γ t V, ⌜γ ∉ G⌝ ∗ ⊒V ∗ @{V} P ∗
+  P ⊢ l ↦ v ==∗ ∃ γ t V, ⌜γ ∉ G⌝ ∗ ⊒V ∗ @{V} P ∗
                   let ζ := {[t := (v,V)]} in l sw⊒{γ} ζ ∗ l sw↦{γ} ζ.
 Proof.
   iIntros "P NA". rewrite AtomicPtsTo_eq.
   iMod (AtomicPtsToX_from_na_cofinite_rel with "P NA")
     as (γ t V FR) "(sV & P & W & Pt)".
-  iIntros "!>". iExists γ, t, V. iFrame (FR) "∗". by iExists _.
+  iIntros "!>". iExists γ, t, V. iFrame (FR) "∗".
 Qed.
 Lemma AtomicPtsTo_from_na_cofinite l v (G : gset gname) :
   l ↦ v ==∗ ∃ γ t V, ⌜γ ∉ G⌝ ∗ ⊒V ∗
@@ -1489,7 +1489,7 @@ Proof.
   iIntros "!>". iExists γ, t, V. by iFrame.
 Qed.
 Lemma AtomicPtsTo_from_na_rel l v P :
-  P -∗ l ↦ v ==∗ ∃ γ t V, ⊒V ∗ @{V} P ∗
+  P ⊢ l ↦ v ==∗ ∃ γ t V, ⊒V ∗ @{V} P ∗
             let ζ := {[t := (v,V)]} in l sw⊒{γ} ζ ∗ l sw↦{γ} ζ.
 Proof.
   iIntros "P N".
@@ -1501,12 +1501,12 @@ Lemma AtomicPtsTo_from_na l v :
   l ↦ v ==∗ ∃ γ t V, ⊒V ∗
             let ζ := {[t := (v,V)]} in l sw⊒{γ} ζ ∗ l sw↦{γ} ζ.
 Proof.
-  rewrite (AtomicPtsTo_from_na_cofinite l v ∅). apply bupd_mono.
-  iDestruct 1 as (γ t V) "[_ E]". eauto.
+  iIntros "P". iMod (AtomicPtsTo_from_na_cofinite l v ∅ with "P") as "P".
+  iDestruct "P" as (γ t V) "[_ E]". eauto.
 Qed.
 
 Lemma AtomicPtsTo_CON_from_na_cofinite_rel l v (G : gset gname) P :
-  P -∗ l ↦ v ==∗ ∃ γ t V, ⌜γ ∉ G⌝ ∗ ⊒V ∗ @{V} P ∗
+  P ⊢ l ↦ v ==∗ ∃ γ t V, ⌜γ ∉ G⌝ ∗ ⊒V ∗ @{V} P ∗
                           let ζ := {[t := (v,V)]} in l sn⊒{γ} ζ ∗ l at↦{γ} ζ.
 Proof.
   iIntros "P NA".
@@ -1528,7 +1528,7 @@ Proof.
 Qed.
 
 Lemma AtomicPtsTo_CON_from_na_rel l v P :
-  P -∗ l ↦ v ==∗ ∃ γ t V, ⊒V ∗ @{V} P ∗
+  P ⊢ l ↦ v ==∗ ∃ γ t V, ⊒V ∗ @{V} P ∗
   let ζ := {[t := (v,V)]} in l sn⊒{γ} ζ ∗ l at↦{γ} ζ.
 Proof.
   iIntros "P NA".
@@ -1541,8 +1541,8 @@ Lemma AtomicPtsTo_CON_from_na l v :
   l ↦ v ==∗ ∃ γ t V, ⊒V ∗
   let ζ := {[t := (v,V)]} in l sn⊒{γ} ζ ∗ l at↦{γ} ζ.
 Proof.
-  rewrite (AtomicPtsTo_CON_from_na_cofinite l v ∅). apply bupd_mono.
-  iDestruct 1 as (γ t V) "[_ E]". eauto.
+  iIntros "P". iMod (AtomicPtsTo_CON_from_na_cofinite l v ∅ with "P") as "P".
+  iDestruct "P" as (γ t V) "[_ E]". eauto.
 Qed.
 End props.
 

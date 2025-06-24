@@ -220,21 +220,21 @@ Proof. un_va_2. rewrite monPred_objectively_unfold embed_forall. eauto. Qed.
 
 (* Convenient lemmas to create specialized instances that drop views *)
 Lemma view_at_wand_l P Q R :
-  (∀ V1 V2, @{V1} P -∗ @{V2} Q -∗ R) → ∀ V2, P -∗ @{V2} Q -∗ R.
+  (∀ V1 V2, @{V1} P ⊢ @{V2} Q -∗ R) → ∀ V2, P ⊢ @{V2} Q -∗ R.
 Proof.
   intros IMPL V2. iIntros "P".
   iDestruct (view_at_intro with "P") as (V1) "[_ P]". iApply (IMPL with "P").
 Qed.
 
 Lemma view_at_wand_r P Q R :
-  (∀ V1 V2, @{V1} P -∗ @{V2} Q -∗ R) → ∀ V1, @{V1} P -∗ Q -∗ R.
+  (∀ V1 V2, @{V1} P ⊢ @{V2} Q -∗ R) → ∀ V1, @{V1} P ⊢ Q -∗ R.
 Proof.
   intros IMPL V1. iIntros "P Q".
   iDestruct (view_at_intro with "Q") as (V2) "[_ Q]". iApply (IMPL with "P Q").
 Qed.
 
 Lemma view_at_wand_lr P Q R :
-  (∀ V1 V2, @{V1} P -∗ @{V2} Q -∗ R) → P -∗ Q -∗ R.
+  (∀ V1 V2, @{V1} P ⊢ @{V2} Q -∗ R) → P ⊢ Q -∗ R.
 Proof.
   intros IMPL. iIntros "P Q".
   iDestruct (view_at_intro with "Q") as (V2) "[_ Q]".
@@ -341,7 +341,7 @@ Proof. by un_vj. Qed.
 Lemma view_join_except_0 P V : ⊔{V} ◇ P ⊣⊢ ◇ ⊔{V} P.
 Proof. by un_vj. Qed.
 
-Lemma view_join_mono_I P Q V : (P -∗ Q) -∗ (⊔{V} P -∗ ⊔{V} Q).
+Lemma view_join_mono_I P Q V : (P -∗ Q) ⊢ (⊔{V} P -∗ ⊔{V} Q).
 Proof. intros_vj. iIntros "PQ" (? ->). rewrite /= -monPred_wand_force. eauto. Qed.
 
 #[global] Instance view_join_ne V : NonExpansive (view_join V : _ → vProp).
@@ -369,18 +369,18 @@ Proof. intros ??. rewrite view_join_eq /=. by apply objective_at. Qed.
 #[global] Instance view_join_timeless P V : Timeless P → Timeless (⊔{V} P).
 Proof.
   intros. rewrite /Timeless -view_join_later -view_join_except_0.
-  by apply view_join_wand_2, view_join_at, bi.entails_wand.
+  by apply bi.wand_entails, view_join_wand_2, view_join_at, bi.entails_wand.
 Qed.
 
 #[global] Instance view_join_persistent P V : Persistent P → Persistent (⊔{V} P).
 Proof.
   intros. rewrite /Persistent -view_join_persistently.
-  by apply view_join_wand_2, view_join_at, bi.entails_wand.
+  by apply bi.wand_entails, view_join_wand_2, view_join_at, bi.entails_wand.
 Qed.
 #[global] Instance view_join_absorbing P V : Absorbing P → Absorbing (⊔{V} P).
 Proof.
   intros. rewrite /Absorbing -view_join_absorbingly.
-  by apply view_join_wand_2, view_join_at, bi.entails_wand.
+  by apply bi.wand_entails, view_join_wand_2, view_join_at, bi.entails_wand.
 Qed.
 #[global] Instance view_join_affine P V : Affine P → Affine (⊔{V} P).
 Proof. intros [AF]. rewrite /Affine. intros_vj. rewrite AF. eauto. Qed.
@@ -403,7 +403,7 @@ Proof.
   - iIntros "P". iApply "P"; iPureIntro; solve_lat.
 Qed.
 
-Lemma view_join_intro_current P V : P -∗ ⊔{V} P.
+Lemma view_join_intro_current P V : P ⊢ ⊔{V} P.
 Proof. rewrite view_join_unfold. eauto. Qed.
 
 Lemma view_join_intro_at P V1 V2 : @{V1 ⊔ V2} P -∗ ⊒V1 -∗ ⊔{V2} P.
@@ -456,7 +456,7 @@ Proof. rewrite -!view_join_unfold. by apply view_join_join_l. Qed.
 Lemma monPred_in_join P Q V : (⊒V → P) ∗ Q ⊢ ⊒V → P ∗ Q.
 Proof. rewrite -!view_join_unfold. by apply view_join_join_r. Qed.
 
-Lemma monPred_in_view_elim P V : (⊒V → P) -∗ ⎡ ∃ V', P V' ⎤.
+Lemma monPred_in_view_elim P V : (⊒V → P) ⊢ ⎡ ∃ V', P V' ⎤.
 Proof.
   constructor=> Vx. iIntros "H". iExists (V ⊔ Vx). iApply "H". iPureIntro. solve_lat.
 Qed.
@@ -514,7 +514,7 @@ Proof. rewrite /FromPure=> <-. by rewrite -{1}view_join_pure view_join_affinely_
   IntoWand p q R P Q → IntoWand p q (⊔{V} R) (⊔{V} P) (⊔{V} Q).
 Proof.
   rewrite /IntoWand -!view_join_intuitionistically_if -view_join_wand => ?.
-  by apply view_join_wand_2, view_join_at, bi.entails_wand.
+  by apply bi.wand_entails, view_join_wand_2, view_join_at, bi.entails_wand.
 Qed.
 #[global] Instance from_wand_view_join P Q1 Q2 V :
   FromWand P Q1 Q2 → FromWand (⊔{V} P) (⊔{V} Q1) (⊔{V} Q2).
@@ -529,7 +529,7 @@ Proof. by rewrite /FromImpl -view_join_impl => <-. Qed.
 Proof.
   rewrite /IntoAnd -view_join_and=> HP.
   rewrite -!view_join_intuitionistically_if.
-  by apply view_join_wand_2, view_join_at, bi.entails_wand.
+  by apply bi.wand_entails, view_join_wand_2, view_join_at, bi.entails_wand.
 Qed.
 #[global] Instance from_and_view_join P Q1 Q2 V :
   FromAnd P Q1 Q2 → FromAnd (⊔{V} P) (⊔{V} Q1) (⊔{V} Q2).
@@ -650,7 +650,7 @@ Proof. by rewrite /IntoEmbed view_at_eq. Qed.
   IntoWand p q R P Q → IntoWand p q (@{V} R) (@{V} P) (@{V} Q).
 Proof.
   rewrite /IntoWand -!view_at_intuitionistically_if -view_at_wand => ?.
-  by apply view_at_wand_2, view_at_at, bi.entails_wand.
+  by apply bi.wand_entails, view_at_wand_2, view_at_at, bi.entails_wand.
 Qed.
 (* no FromWand and FromImpl instance for view_at: they don't hold. *)
 
@@ -659,7 +659,7 @@ Qed.
 Proof.
   rewrite /IntoAnd -view_at_and=> HP.
   rewrite -!view_at_intuitionistically_if.
-  by apply view_at_wand_2, view_at_at, bi.entails_wand.
+  by apply bi.wand_entails, view_at_wand_2, view_at_at, bi.entails_wand.
 Qed.
 #[global] Instance from_and_view_at P Q1 Q2 V :
   FromAnd P Q1 Q2 → FromAnd (@{V} P) (@{V} Q1) (@{V} Q2).
@@ -753,3 +753,10 @@ Proof. by rewrite /AddModal !view_at_bupd. Qed.
 Proof. by rewrite /AddModal !view_at_fupd. Qed.
 
 End proofmode.
+
+Lemma lc_fupd_elim_later_vprop `{!invGS_gen HasLc Σ} E (P : vProp Σ) :
+   ⎡ £ 1 ⎤ -∗ (▷ P) -∗ |={E}=> P.
+Proof.
+  iStartProof (iProp _). iIntros (?) "Hf". iIntros (??) "Hupd".
+  by iApply (lc_fupd_elim_later with "Hf").
+Qed.

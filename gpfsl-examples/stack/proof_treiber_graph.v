@@ -282,7 +282,7 @@ Definition all_slocs (LVs : list (option loc * view)) : vProp :=
 #[global] Instance all_slocs_objective LVs : Objective (all_slocs LVs).
 Proof. apply big_sepL_objective => _ [[n|] V]; apply _. Qed.
 #[global] Instance all_slocs_timeless LVs : Timeless (all_slocs LVs).
-Proof. apply big_sepL_timeless => _ [[n|] V]; apply _. Qed.
+Proof. apply big_sepL_timeless => ? [[n|] V]; apply _. Qed.
 
 (* Locs of the Stack: Head, popped nodes, and nodes *)
 Definition StackLocs_no_exist s (E : event_list) γh T S t0 LVs Vh : vProp :=
@@ -420,7 +420,7 @@ Global Instance LTM_auth_frac_is_op q q1 q2 T :
 Proof. rewrite /LTM_auth /IsOp' /IsOp => ->. by rewrite -LTM_auth_frac_op. Qed.
 
 Lemma LTM_master_fork γ q T :
-  LTM_master γ q T -∗ LTM_snap γ T.
+  LTM_master γ q T ⊢ LTM_snap γ T.
 Proof. by apply own_mono, auth_frag_included. Qed.
 
 Lemma LTM_snap_sub γ T T' (Le: T ⊆ T') : LTM_snap γ T' ⊢ LTM_snap γ T.
@@ -456,7 +456,7 @@ Qed.
 (** Updates *)
 Lemma LTM_update' γ T T' (SUB: T ⊆ T'):
   LTM_master γ 1 T ==∗ LTM_master γ 1 T'.
-Proof. by apply own_update, auth_update, to_agreeM_local_update. Qed.
+Proof. by apply bi.entails_wand, own_update, auth_update, to_agreeM_local_update. Qed.
 Lemma LTM_update γ T T' (SUB: T ⊆ T'):
   LTM_master γ 1 T ==∗ LTM_master γ 1 T' ∗ LTM_snap γ T'.
 Proof.
@@ -602,11 +602,11 @@ Lemma StackInv_no_exist_StackLocs_access s G γ γh T S :
       ∗ (∀ Vb, @{Vb} StackLocs s G.(Es) γh T S -∗ StackInv_no_exist s G γ γh T S).
 Proof.
   iIntros "(F & SV & SL)". iDestruct "SL" as (Vb) "SL".
-  iExists Vb. iFrame "SL". iIntros (Vb') "SL". iFrame. by iExists Vb'.
+  iExists Vb. iFrame "SL". iIntros (Vb') "SL". iFrame.
 Qed.
 
 Lemma StackLocs_no_exist_head_immut_access s E γh T S t0 LVs Vh :
-  StackLocs_no_exist s E γh T S t0 LVs Vh -∗
+  StackLocs_no_exist s E γh T S t0 LVs Vh ⊢
     let vh := (hd_error S) in
     let LVs' := (LVs ++ [(vh,Vh)]) in
     let ζh := toHeadHist t0 LVs' in
@@ -620,7 +620,7 @@ Qed.
 
 Lemma all_slocs_node_next_access LVs n Vn :
   (Some n, Vn) ∈ LVs →
-  all_slocs LVs -∗ all_slocs LVs ∗ ∃ q on, @{Vn} (n >> 0) ↦{q} #(oloc_to_lit on).
+  all_slocs LVs ⊢ all_slocs LVs ∗ ∃ q on, @{Vn} (n >> 0) ↦{q} #(oloc_to_lit on).
 Proof.
   iIntros ([i Inn]%elem_of_list_lookup) "As".
   rewrite {1}/all_slocs (big_sepL_lookup_acc _ _ _ _ Inn).
@@ -635,7 +635,7 @@ Lemma all_slocs_node_access_prim t0 LVs t (l' : loc) Vb :
   @{Vb} all_slocs LVs ⊢ ∃ (q' : Qp) (C' : cell), ▷ <subj> l' p↦{q'} C'.
 Proof.
   intros ([] & Eq' & (? & on & Eq & Eq2)%toHeadHist_lookup_Some)%lookup_fmap_Some'.
-  simpl in Eq'. subst v.
+  simpl in Eq'. subst.
   assert (on = Some l') as ->.
   { clear -Eq. destruct on; by inversion Eq. } clear Eq.
   apply elem_of_list_lookup_2 in Eq2.
@@ -666,7 +666,7 @@ Proof.
 Qed.
 
 Lemma in_slocs_optional_head_access E T S :
-  in_slocs E T S -∗
+  in_slocs E T S ⊢
     in_slocs E T S
     ∗ if (hd_error S) is Some n
       then ∃ on q, ⌜ next_nodes S !! 0%nat = Some on ⌝ ∧ (n >> next) ↦{q} #(oloc_to_lit on)
@@ -680,7 +680,7 @@ Qed.
 Lemma StackLocs_no_exist_node_next_access s E γh T S t0 LVs Vh n Vn:
   let vh := (hd_error S) in
   (Some n, Vn) ∈ (LVs ++ [(vh,Vh)]) →
-  StackLocs_no_exist s E γh T S t0 LVs Vh -∗
+  StackLocs_no_exist s E γh T S t0 LVs Vh ⊢
     StackLocs_no_exist s E γh T S t0 LVs Vh
     ∗ ∃ q on, @{Vn} (n >> 0) ↦{q} #(oloc_to_lit on).
 Proof.
@@ -777,7 +777,7 @@ Lemma StackInv_graph_master_acc_instance :
     ∃ q', graph_master γg q' G ∗ (graph_master γg q' G -∗ StackInv γg s q G).
 Proof.
   intros. iDestruct 1 as (γ T SC) "[? ?]". iExists _. iFrame.
-  iIntros "G". iExists γ, T. by iFrame.
+  iIntros "G". by iFrame.
 Qed.
 
 Lemma StackInv_graph_snap_instance :
@@ -931,8 +931,8 @@ Proof.
   - iPureIntro. intros ?; naive_solver.
 Qed.
 
-Lemma atom_try_push_internal :
-  ∀ N (DISJ: N ## histN) s tid γg G0 M V (v : Z) (Posv: 0 < v) (n : loc),
+Lemma atom_try_push_internal
+  N (DISJ: N ## histN) s tid γg G0 M V (v : Z) (Posv: 0 < v) (n : loc) :
   (* G1 is a snapshot of the graph, locally observed by M *)
   ⊒V -∗ StackLocal N γg s G0 M -∗
   (n >> next) ↦ - -∗ (n >> data) ↦ #v -∗
@@ -960,7 +960,7 @@ Lemma atom_try_push_internal :
       RET #b, emp >>>
   .
 Proof.
-  intros. iIntros "#sV #[Gs SS] Hn Hd" (Φ) "AU".
+  iIntros "#sV #[Gs SS] Hn Hd" (Φ) "AU".
   iDestruct "SS" as (γ γh) "(SS & MTs & SII)".
   set E0 := G0.(Es).
 
@@ -1369,8 +1369,8 @@ Proof.
 Qed.
 
 (* TODO: this proof is abstract w.r.t. the details of try_push_internal *)
-Lemma atom_push_internal :
-  ∀ N (DISJ: N ## histN) s tid γg G0 M V (v : Z) (Posv: 0 < v) (n : loc),
+Lemma atom_push_internal
+  N (DISJ: N ## histN) s tid γg G0 M V (v : Z) (Posv: 0 < v) (n : loc) :
   (* G1 is a snapshot of the graph, locally observed by M *)
   ⊒V -∗ StackLocal N γg s G0 M -∗
   (n >> next) ↦ - -∗ (n >> data) ↦ #v -∗
@@ -1394,7 +1394,7 @@ Lemma atom_push_internal :
       RET #☠, emp >>>
   .
 Proof.
-  intros. iIntros "#sV #Gs Hn Hd" (Φ) "AU".
+  iIntros "#sV #Gs Hn Hd" (Φ) "AU".
   iLöb as "IH".
 
   wp_rec.

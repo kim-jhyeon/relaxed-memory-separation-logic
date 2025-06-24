@@ -33,18 +33,19 @@ Section Write.
     iIntros "rBE rD F".
     have Letx: tx ⊑ t' by apply strict_include.
     have INS := cbends_ins_update t' (v,V') ζ FRESH.
-    inversion INS; subst; simpl in *;
+    inversion INS as [|m k ? B k' v' sL nR In| |m k ? B k' v' sL sR In];
+      subst; simpl in *;
       match goal with
       | H : context[_ = mblock_ends _ _] |- _ => rename H into EqM
       end.
     - iSplitL "rBE".
       + rewrite /resBE /gps_res {2}/cbends -EqM.
-        iApply (big_sepM_mono with "rBE") => t0 ? /map_filter_lookup_Some [Eq ?]/=.
+        iApply (big_sepM_mono with "rBE") => t0 ? /map_lookup_filter_Some [Eq ?]/=.
         rewrite fn_lookup_insert_ne; [done|] =>?. subst t0. by rewrite FRESH in Eq.
       + rewrite /resD /gps_res.
         iApply (big_sepM_subseteq _ (<[t':=(v,V')]> (ζ ∖ cbends ζ))).
         { rewrite {1}/cbends -EqM. rewrite insert_difference'; [done|].
-          apply map_filter_lookup_None; by left. }
+          apply map_lookup_filter_None; by left. }
         rewrite big_sepM_insert; last by (apply lookup_difference_None; left).
         rewrite fn_lookup_insert. iSplitL "F".
         { rewrite /= (decide_True _ _ Letx). by iLeft. }
@@ -53,18 +54,18 @@ Section Write.
     - have NEqk': k' ≠ t'.
       { move => ?. subst k'. by rewrite FRESH in In. }
       have IN: cbends ζ !! k' = Some v'.
-      { apply map_filter_lookup_Some. split; [done|].
+      { apply map_lookup_filter_Some. split; [done|].
         move => t0 m0 Eq0 /= NEqt0. rewrite /cell_adj /= => Eqk'.
         rewrite /cell_adj /= -Eqk' in sL. subst t'. by rewrite FRESH in Eq0. }
       rewrite {1}/resBE /gps_res (big_sepM_delete _ _ _ _ IN).
       iDestruct "rBE" as "[Hm' rBE]". iSplitL "rBE F".
       + rewrite /resBE /gps_res {2}/cbends -EqM.
         rewrite big_sepM_insert; last first.
-        { rewrite lookup_delete_ne; [|done]. apply map_filter_lookup_None. by left. }
+        { rewrite lookup_delete_ne; [|done]. apply map_lookup_filter_None. by left. }
         rewrite fn_lookup_insert.
         iSplitL "F". { by rewrite /= (decide_True _ _ Letx). }
         iApply (big_sepM_mono with "rBE") => t0 ? /lookup_delete_Some
-          [_ /map_filter_lookup_Some [Eq _]]. rewrite fn_lookup_insert_ne; [done|].
+          [_ /map_lookup_filter_Some [Eq _]]. rewrite fn_lookup_insert_ne; [done|].
         move => ?. subst t0. by rewrite FRESH in Eq.
       + rewrite /resD /gps_res {2}/cbends -EqM.
         iApply (big_sepM_subseteq _ (<[k':=v']> (ζ ∖ cbends ζ))).
@@ -77,9 +78,9 @@ Section Write.
         rewrite fn_lookup_insert_ne; [done|] =>?. subst t0. by rewrite FRESH in Eq.
     - iSplitR "rD".
       + rewrite /resBE /gps_res /cbends -EqM big_sepM_insert; last first.
-        { apply map_filter_lookup_None. by left. } iSplitL "F".
+        { apply map_lookup_filter_None. by left. } iSplitL "F".
         { by rewrite /= fn_lookup_insert (decide_True _ _ Letx). }
-        iApply (big_sepM_mono with "rBE") => t0 ? /map_filter_lookup_Some [Eq _]/=.
+        iApply (big_sepM_mono with "rBE") => t0 ? /map_lookup_filter_Some [Eq _]/=.
         rewrite fn_lookup_insert_ne; [done|] =>?. subst t0. by rewrite FRESH in Eq.
       + rewrite /resD /gps_res {2}/cbends -EqM.
         iApply (big_sepM_subseteq _ (ζ ∖ cbends ζ)).
@@ -89,19 +90,19 @@ Section Write.
     - have NEqk': k' ≠ t'.
       { move => ?. subst k'. by rewrite FRESH in In. }
       have IN: cbends ζ !! k' = Some v'.
-      { apply map_filter_lookup_Some. split; [done|].
+      { apply map_lookup_filter_Some. split; [done|].
         move => t0 m0 Eq0 /= NEqt0. rewrite /cell_adj /= => Eqk'.
         rewrite /cell_adj /= -Eqk' in sL.  subst t'. by rewrite FRESH in Eq0. }
       rewrite {1}/resBE /gps_res (big_sepM_delete _ _ _ _ IN).
       iDestruct "rBE" as "[Hm' rBE]". iSplitL "rBE".
       + rewrite /resBE /gps_res {2}/cbends -EqM.
         iApply (big_sepM_mono with "rBE") => t0 ? /lookup_delete_Some
-          [_ /map_filter_lookup_Some [Eq _]]. rewrite fn_lookup_insert_ne; [done|].
+          [_ /map_lookup_filter_Some [Eq _]]. rewrite fn_lookup_insert_ne; [done|].
         move => ?. subst t0. by rewrite FRESH in Eq.
       + rewrite /resD /gps_res {2}/cbends -EqM.
         iApply (big_sepM_subseteq _ (<[t':=(v,V')]> (ζ ∖ delete k' (cbends ζ)))).
         { rewrite /cbends. rewrite insert_difference'; [done|].
-          apply lookup_delete_None. right. apply map_filter_lookup_None. by left. }
+          apply lookup_delete_None. right. apply map_lookup_filter_None. by left. }
         rewrite big_sepM_insert; last first.
         { apply lookup_difference_None. by left. }
         rewrite fn_lookup_insert. iSplitL "F".
@@ -211,7 +212,7 @@ Section Write.
     (Eqsx: sx = μ tx) :
     let ζ' : absHist := <[t':=(v',V')]> ζ in
     let μ' := <[t':=s']> μ in
-    resBE IP IW l γ μ ζ tx -∗
+    resBE IP IW l γ μ ζ tx ⊢
     resD IP IW l γ μ ζ tx -∗
     @{Vx} F γ tx sx vx ∗
     (@{V'} F γ t' s' v' -∗
@@ -220,19 +221,20 @@ Section Write.
     .
   Proof.
     have In: (cbends ζ) !! tx = Some (vx,Vx).
-    { apply map_filter_lookup_Some. split; first done.
+    { apply map_lookup_filter_Some. split; first done.
       move => t m Eqt NEqt. rewrite /cell_adj /= => Eqtx.
       apply (irreflexive_eq (R:= (Pos.lt)) t t); [done|].
       eapply Pos.le_lt_trans; [by apply MAX|]. rewrite Eqtx. lia. }
-    have ?: cbends ζ !! t' = None by apply map_filter_lookup_None; left.
+    have ?: cbends ζ !! t' = None by apply map_lookup_filter_None; left.
     have NLe: ¬ (t' ≤ tx)%positive by apply Pos.lt_nle.
     have NEqx: t' ≠ tx. { intros ->. by eapply (irreflexive_eq (R:= Pos.lt)). }
     have INS := cbends_ins_update t' (v',V') ζ Eqt'.
-    iIntros "rBE rD".
+    iIntros (ζ' μ') "rBE rD". subst ζ' μ'.
     iDestruct (big_sepM_delete _ _ _ _ In with "rBE") as "[F rBE]".
     rewrite /= Eqsx decide_True; [|done]. iFrame "F".
     iIntros "F IW".
-    inversion INS; subst; simpl in *;
+    inversion INS as [???? nL sR|m k ? B k' ? sL nR In'|???? nL nR |m k ? B k' ? sL sR];
+      subst; simpl in *;
       match goal with
       | H : context[_ = mblock_ends _ _] |- _ => rename H into EqM
       end.
@@ -244,7 +246,7 @@ Section Write.
     - rewrite /cell_adj /= in sL. clear nR.
       have Eqtx: k' = tx.
       { apply : anti_symm; [by eapply MAX|]. apply Pos.lt_succ_r.
-        move : NLe => /Pos.lt_nle. rewrite sL. lia. } subst k'. clear In0 INS.
+        move : NLe => /Pos.lt_nle. rewrite sL. lia. } subst k'. clear In' INS.
       iSplitL "rBE F".
       + iApply (big_sepM_subseteq _ (<[t' := (v',V')]> (delete tx (cbends ζ)))).
         { eapply cbends_ins_extend_subseteq; eauto. }
@@ -252,7 +254,7 @@ Section Write.
         { apply lookup_delete_None. by right. }
         rewrite decide_True; [|done]. rewrite fn_lookup_insert. iFrame "F".
         iApply (big_sepM_mono with "rBE") => t0 m0 /lookup_delete_Some
-          [NEq /map_filter_lookup_Some [Eq0 ?]] /=.
+          [NEq /map_lookup_filter_Some [Eq0 ?]] /=.
         rewrite fn_lookup_insert_ne; last first.
         { intros ->. by rewrite Eqt' in Eq0. }
         have Lt0: (t0 < tx)%positive.
@@ -286,7 +288,7 @@ Section Write.
         rewrite (big_sepM_delete _ _ _ _ In). iSplitL "IW".
         { rewrite fn_lookup_insert_ne // (decide_False _ _ NLe). by iFrame "IW". }
         iApply (big_sepM_mono with "rBE") => t0 m0 /lookup_delete_Some
-          [NEq /map_filter_lookup_Some [Eq0 ?]] /=.
+          [NEq /map_lookup_filter_Some [Eq0 ?]] /=.
         rewrite fn_lookup_insert_ne; last first.
         { move => ?. subst t0. by rewrite Eqt' in Eq0. }
         have Lt0: (t0 < tx)%positive.

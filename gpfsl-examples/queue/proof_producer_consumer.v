@@ -108,7 +108,7 @@ Proof using All.
   awp_apply (enqueue_spsc_spec with "⊒V P"); [done|..].
   { rewrite ->Forall_lookup in GT. by apply (GT i). }
 
-  iInv pcN as (????) "[Inv >%ENQVALS]".
+  iInv pcN as (G es ds xs) "[Inv >%ENQVALS]".
 
   iAaccIntro with "Inv".
   { iFrame. iIntros "Inv !> !>". iExists _,es,ds,xs. iFrame (ENQVALS) "Inv". }
@@ -159,7 +159,7 @@ Proof using All.
   iDestruct (monPred_in_intro True%I with "[//]") as (V) "[#⊒V _]".
   awp_apply (dequeue_spsc_spec with "⊒V C"); [done|].
 
-  iInv pcN as (????) "[Inv >%ENQVALS]".
+  iInv pcN as (G es ds xs) "[Inv >%ENQVALS]".
 
   iAaccIntro with "Inv".
   { iFrame. iIntros "Inv !> !>". iExists _,es,ds,xs. iFrame (ENQVALS) "Inv". }

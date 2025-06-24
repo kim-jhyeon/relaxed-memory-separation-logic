@@ -120,7 +120,7 @@ Proof.
   { eapply na_local_mono; [..|exact NA]; [done|solve_lat]. }
   rewrite /rs'. case decide => RLX; [done|].
   apply na_local_join; [done|].
-  inversion RH. rewrite /= /V (decide_False _ _ RLX) /na_local.
+  inversion RH as [?? V cur' acq']. rewrite /= /V (decide_False _ _ RLX) /na_local.
   rewrite decide_False; last (by move => RE; apply RLX; rewrite -RE).
   rewrite /= 2!view_lookup_nr_join view_lookup_nr_insert /=. solve_lat.
 Qed.
@@ -137,7 +137,7 @@ Proof.
   rewrite /rs'. case decide => RLX; [|done].
   apply atr_local_join; [done|].
   eapply atr_local_mono; [done|by apply lat_join_sqsubseteq_r|].
-  inversion RH. rewrite /= /V (decide_True _ _ RLX) /atr_local.
+  inversion RH as [?? V cur' acq']. rewrite /= /V (decide_True _ _ RLX) /atr_local.
   case decide => ? /=;
     rewrite !view_lookup_ar_join view_lookup_ar_insert /=; solve_lat.
 Qed.

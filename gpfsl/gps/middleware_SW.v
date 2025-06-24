@@ -106,10 +106,10 @@ Section SingleWriter.
     AsFractional (GPS_SWSharedReader t s v q γ)
                  (λ q, GPS_SWSharedReader t s v q γ) q.
   Proof. split; [done|apply _]. Qed.
-  Global Instance frame_GPS_SWSharedReader p t s v γ q1 q2 RES :
-    FrameFractionalHyps p (GPS_SWSharedReader t s v q1 γ)
-                        (λ q, GPS_SWSharedReader t s v q γ) RES q1 q2 →
-    Frame p (GPS_SWSharedReader t s v q1 γ) (GPS_SWSharedReader t s v q2 γ) RES | 5.
+  Global Instance frame_GPS_SWSharedReader p t s v γ q1 q2 q :
+    FrameFractionalQp q1 q2 q →
+    Frame p (GPS_SWSharedReader t s v q1 γ) (GPS_SWSharedReader t s v q2 γ)
+            (GPS_SWSharedReader t s v q γ) | 5.
 Proof. apply: frame_fractional. Qed.
 
   (** Properties of Assertions *)
@@ -117,7 +117,7 @@ Proof. apply: frame_fractional. Qed.
   (* Unfolding *)
   #[local] Lemma GPS_SWWriter_from_SW γs γl ζ t s v V :
     ζ !! t = Some (v, V) → no_earlier_time ζ t →
-    gps_snap γs {[t := s]} -∗ l sw⊒{γl} ζ -∗
+    gps_snap γs {[t := s]} ⊢ l sw⊒{γl} ζ -∗
     GPS_SWWriter t s v (encode (γs, γl)).
   Proof.
     rewrite GPS_SWWriter_eq. iIntros (EQ ?) "S W". iExists _, γs, γl.
@@ -126,7 +126,7 @@ Proof. apply: frame_fractional. Qed.
   Qed.
 
   #[local] Lemma GPS_SWWriter_from_SW_singleton γs γl t s v V :
-    gps_snap γs {[t := s]} -∗ l sw⊒{γl} {[t := (v, V)]} -∗
+    gps_snap γs {[t := s]} ⊢ l sw⊒{γl} {[t := (v, V)]} -∗
     GPS_SWWriter t s v (encode (γs, γl)).
   Proof.
     apply : GPS_SWWriter_from_SW.
@@ -223,7 +223,7 @@ Proof. apply: frame_fractional. Qed.
   Qed.
 
   Lemma GPS_SWSharedWriter_Reader t s v γ :
-    GPS_SWSharedWriter t s v γ -∗ GPS_Reader l t s v γ.
+    GPS_SWSharedWriter t s v γ ⊢ GPS_Reader l t s v γ.
   Proof.
     rewrite GPS_SWSharedWriter_eq GPS_Reader_eq.
     iDestruct 1 as (ζ γs γl ENC) "(Gs & SY & W & %IS & %MAX)".
@@ -233,7 +233,7 @@ Proof. apply: frame_fractional. Qed.
   Qed.
 
   Lemma GPS_SWSharedReader_Reader t s v q γ:
-    GPS_SWSharedReader t s v q γ -∗ GPS_Reader l t s v γ.
+    GPS_SWSharedReader t s v q γ ⊢ GPS_Reader l t s v γ.
   Proof. rewrite GPS_SWSharedReader_eq. by iIntros "[$ ?]". Qed.
 
   Lemma GPS_SWSharedReader_Reader_join_subjectively t s v s' v' q γ:
@@ -309,7 +309,7 @@ Proof. apply: frame_fractional. Qed.
   Qed.
 
   Lemma GPS_SWSharedWriter_latest_time_view t t' s s' v v' γ V1 V2 :
-    @{V1} GPS_SWSharedWriter t s v γ -∗ @{V2} GPS_Reader l t' s' v' γ -∗ ⌜t' ⊑ t⌝.
+    @{V1} GPS_SWSharedWriter t s v γ ⊢ @{V2} GPS_Reader l t' s' v' γ -∗ ⌜t' ⊑ t⌝.
   Proof.
     rewrite GPS_Reader_eq. iIntros "SR". iDestruct 1 as (γs γl V ENC) "[_ SN]".
     rewrite (GPS_SWSharedWriter_unfold ENC).
@@ -320,10 +320,10 @@ Proof. apply: frame_fractional. Qed.
     iPureIntro. apply MAX. by eexists.
   Qed.
   Lemma GPS_SWSharedWriter_latest_time_2 t t' s s' v v' γ V2 :
-    GPS_SWSharedWriter t s v γ -∗ @{V2} GPS_Reader l t' s' v' γ -∗ ⌜t' ⊑ t⌝.
+    GPS_SWSharedWriter t s v γ ⊢ @{V2} GPS_Reader l t' s' v' γ -∗ ⌜t' ⊑ t⌝.
   Proof. by apply view_at_wand_l, GPS_SWSharedWriter_latest_time_view. Qed.
   Lemma GPS_SWSharedWriter_latest_time_1 t t' s s' v v' γ:
-    GPS_SWSharedWriter t s v γ -∗ GPS_Reader l t' s' v' γ -∗ ⌜t' ⊑ t⌝.
+    GPS_SWSharedWriter t s v γ ⊢ GPS_Reader l t' s' v' γ -∗ ⌜t' ⊑ t⌝.
   Proof. by apply view_at_wand_lr, GPS_SWSharedWriter_latest_time_view. Qed.
 
   Lemma GPS_SWSharedWriter_latest_time t t' s s' v v' q γ:

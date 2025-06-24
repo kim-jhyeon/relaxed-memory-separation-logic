@@ -9,7 +9,7 @@ Require Import iris.prelude.options.
 Lemma big_sepL_seq {PROP : bi} {A} (P : nat → PROP) (l : list A) :
   ([∗ list] i↦_ ∈ l, P i) ⊣⊢ ([∗ list] i ∈ seq 0 (length l), P i).
 Proof.
-  induction l using rev_ind; first done.
+  induction l as [|?? IHl] using rev_ind; first done.
   rewrite app_length /= Nat.add_1_r seq_S !big_sepL_app /=.
   by rewrite IHl Nat.add_0_r.
 Qed.
@@ -122,9 +122,9 @@ Section na_props.
     AsFractional (l p↦{q} C) (λ q, l p↦{q} C)%I q.
   Proof. split; [done|apply _]. Qed.
 
-  Global Instance frame_own_loc_prim p l v q1 q2 RES :
-    FrameFractionalHyps p (l p↦{q1} v) (λ q, l p↦{q} v)%I RES q1 q2 →
-    Frame p (l p↦{q1} v) (l p↦{q2} v) RES | 5.
+  Global Instance frame_own_loc_prim p l v q1 q2 q :
+    FrameFractionalQp q1 q2 q →
+    Frame p (l p↦{q1} v) (l p↦{q2} v) (l p↦{q} v) | 5.
   Proof. apply: frame_fractional. Qed.
 
   Global Instance own_loc_prim_timeless l q C : Timeless (l p↦{q} C) := _.
@@ -152,7 +152,7 @@ Section na_props.
   Qed.
 
   Lemma own_loc_prim_combine l q1 q2 C1 C2 :
-    l p↦{q1} C1 -∗ l p↦{q2} C2 -∗ l p↦{q1 + q2} C1.
+    l p↦{q1} C1 ⊢ l p↦{q2} C2 -∗ l p↦{q1 + q2} C1.
   Proof.
     iIntros "H1 H2". iDestruct (own_loc_prim_agree with "H1 H2") as %<-. iFrame.
   Qed.
@@ -168,9 +168,9 @@ Section na_props.
   Global Instance own_loc_na_asfractional l q v :
     AsFractional (l ↦{q} v) (λ q, (l ↦{q} v)%I) q.
   Proof. split; [done|apply _]. Qed.
-  Global Instance frame_own_loc_na p l v q1 q2 RES :
-    FrameFractionalHyps p (l ↦{q1} v) (λ q, l ↦{q} v)%I RES q1 q2 →
-    Frame p (l ↦{q1} v) (l ↦{q2} v) RES | 5.
+  Global Instance frame_own_loc_na p l v q1 q2 q :
+    FrameFractionalQp q1 q2 q →
+    Frame p (l ↦{q1} v) (l ↦{q2} v) (l ↦{q} v) | 5.
   Proof. apply: frame_fractional. Qed.
 
   Global Instance own_loc_na_timeless l q v: Timeless (l ↦{q} v).
@@ -220,7 +220,7 @@ Section na_props.
 
   Lemma own_loc_na_own_loc_prim l v q :
     l ↦{q} v ⊢ ∃ C, l p↦{q} C.
-  Proof. rewrite -own_loc_own_loc_prim. apply own_loc_na_own_loc. Qed.
+  Proof. rewrite -own_loc_own_loc_prim. apply bi.wand_entails, own_loc_na_own_loc. Qed.
 
   Lemma own_loc_prim_hist l q C : l p↦{q} C ⊢ ⎡ hist l q C ⎤.
   Proof. iDestruct 1 as (??? _) "(_ & _ & _ & _ & $ & _)". Qed.
@@ -285,10 +285,10 @@ Section na_props.
   Global Instance own_loc_vec_as_fractional l q n :
     AsFractional (own_loc_vec l q n) (λ q, own_loc_vec l q n)%I q.
   Proof. split; [done|apply _]. Qed.
-  Global Instance frame_own_loc_vec p l v q1 q2 RES :
-    FrameFractionalHyps p (l ↦∗{q1} v) (λ q, l ↦∗{q} v)%I RES q1 q2 →
-    Frame p (l ↦∗{q1} v) (l ↦∗{q2} v) RES | 5.
-  Proof. apply: frame_fractional. Qed.
+  Global Instance frame_own_loc_vec p l v q1 q2 q :
+    FrameFractionalQp q1 q2 q →
+    Frame p (l ↦∗{q1} v) (l ↦∗{q2} v) (l ↦∗{q} v) | 5.
+  Proof. apply: (frame_fractional (λ q, l ↦∗{q} v)%I). Qed.
 
   Lemma own_loc_na_vec_nil l q : l ↦∗{q} [] ⊣⊢ True.
   Proof. rewrite /own_loc_na_vec bi.True_emp //. Qed.
@@ -313,7 +313,7 @@ Section na_props.
     l ↦∗{q} repeat v n ⊢ [∗ list] i ∈ seq 0 n, (l >> i) ↦{q} v.
   Proof.
     rewrite -{2}(repeat_length v n) -(big_sepL_seq _ (repeat v n)).
-    revert l. induction n; simpl; intros l; first by iIntros "_".
+    revert l. induction n as [|? IHn]; simpl; intros l; first by iIntros "_".
     rewrite own_loc_na_vec_cons. iIntros "[H0 IH]".
     iSplitL "H0"; first by rewrite shift_0.
     iDestruct (IHn with "IH") as "IH".

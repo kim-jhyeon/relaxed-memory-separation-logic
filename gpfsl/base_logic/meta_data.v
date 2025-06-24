@@ -77,6 +77,6 @@ Section meta_vprop.
   Proof.
     intros.
     rewrite meta_token_eq meta_eq /meta_token_def /meta_def -embed_bupd.
-    by apply embed_mono, gen_heap.meta_set.
+    by apply bi.entails_wand, embed_mono, bi.wand_entails, gen_heap.meta_set.
   Qed.
 End meta_vprop.

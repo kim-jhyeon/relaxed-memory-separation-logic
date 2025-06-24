@@ -5,7 +5,7 @@ From iris.base_logic Require Import lib.mono_nat.
 From iris.proofmode Require Import tactics.
 
 From gpfsl.base_logic Require Import meta_data.
-From gpfsl.examples.algebra Require Import mono_list.
+From gpfsl.examples.logic Require Import mono_list.
 From gpfsl.logic Require Import logatom atomics invariants.
 
 From gpfsl.logic Require Import repeat_loop new_delete.
@@ -14,6 +14,9 @@ From gpfsl.examples.queue Require Import spec_history code_ms_tailcas.
 From gpfsl.examples.omo Require Import omo omo_preds append_only_loc.
 
 Require Import iris.prelude.options.
+
+Local Instance frame_exist_instantiate_disabled :
+  FrameInstantiateExistDisabled := {}.
 
 #[local] Notation link := 0%nat (only parsing).
 #[local] Notation data := 1%nat (only parsing).
@@ -37,10 +40,10 @@ Implicit Types
 (** * Ghost state construction *)
 
 Class msqueueG Σ := MSQueueG {
-  ms_generalG :> omoGeneralG Σ;
-  ms_omoG :> omoSpecificG Σ qevent queue_state;
-  ms_aolocG :> appendOnlyLocG Σ;
-  ms_enq_list_monoG :> mono_listG (event_id * gname * gname * val * loc) Σ;
+  #[local] ms_generalG :: omoGeneralG Σ;
+  #[local] ms_omoG :: omoSpecificG Σ qevent queue_state;
+  #[local] ms_aolocG :: appendOnlyLocG Σ;
+  #[local] ms_enq_list_monoG :: mono_listG (event_id * gname * gname * val * loc) Σ;
 }.
 
 Definition msqueueΣ : gFunctors := #[omoGeneralΣ; omoSpecificΣ qevent queue_state; appendOnlyLocΣ; mono_listΣ (event_id * gname * gname * val * loc)].
@@ -475,7 +478,7 @@ Proof.
   iDestruct (view_at_mono_2 _ Vh with "M◯1@Vt") as "#M◯1@Vh"; [by subst eVenq|].
   iMod (OmoAuth_insert_last with "M● M◯1@Vh WCOMMITh []") as "(M● & #M◯2@Vh & #e1↦eh0 & #e1✓eVdeq & #e1↪st1 & _)".
   { have ? : step 1%nat eVdeq [(0, 1%Z, eVenq.(sync), eVenq.(eview))] []; [|by iPureIntro; split_and!].
-    eapply queue_step_Deq; try done. subst eVenq eVdeq Mdeq Menq. simpl. set_solver-. }
+    eapply queue_step_Deq; try done. }
   iMod (OmoHb_new_1 with "M● e1✓eVdeq eh0✓eVh0") as "[M● #e1⊒eh0]"; [rewrite eVh0SYNC; solve_lat|].
   iDestruct (OmoHbToken_finish with "M●") as "M●".
   iDestruct (OmoLe_get_append_w with "M● e0✓eVenq") as "#e0≤e1".
@@ -516,11 +519,11 @@ Proof.
       repeat iExists _. iFrame "en0✓eVn0". iSplitL; [by rewrite eVn0EV|]. iLeft. rewrite omo_append_w_write_op /=. done.
     - done.
     - iExists 1,eVh0,0,γln,γsn,#1,n,Vh. iExists [],{[0]}.
-      rewrite (@mono_list_idx_own_get _ _ _ _ _ 0); [|done].
+      iDestruct (mono_list_idx_own_get 0 with "CL◯") as "{CL◯}CL◯"; [done|].
       iFrame "#". by rewrite eVh0EV.
     - iExists 0,1,[],1,[(0,γln,γsn,#1,n)],eVh0,Mdeq. rewrite eVh0EV. simpl. by iFrame "#".
     - iExists eVt0,0,0,γln,γsn,#1,n,Vt. iExists eVenq.
-      rewrite (@mono_list_idx_own_get _ _ _ _ _ 0); [|done].
+      iDestruct (mono_list_idx_own_get 0 with "CL◯") as "{CL◯}CL◯"; [done|].
       iFrame "#". iPureIntro. rewrite eVt0EV. done.
     - iExists [(0,γln,γsn,#1,n)],eVenq,{[0]}. subst eVenq. simpl. iFrame "#".
       have EQ : {[0]} ∪ Menq ∪ {[0]} = {[0]} by set_solver. rewrite !EQ. clear EQ.
@@ -1440,7 +1443,7 @@ Proof.
       iExists e,γl,γsl,z,l,eV.
       rewrite -omo_write_op_length.
       iDestruct (mono_list_lb_own_get with "CL●3") as "#CL◯3".
-      rewrite (@mono_list_idx_own_get _ _ _ γcl CL3 (length omoh3 + length st')); [|done].
+      iDestruct (@mono_list_idx_own_get _ _ _ γcl CL3 (length omoh3 + length st') with "CL◯3") as "{CL◯3}CL◯3"; [done|].
       iFrame "#". iPureIntro. split_and!; try done. lia. }
 
   have LeV0'V2 : V0' ⊑ V2 by solve_lat.
@@ -1775,8 +1778,7 @@ Proof.
       iDestruct "Hst'" as (el omol2) "[#OMOl2◯ (%Homol2 & %HMl2 & [%ninfo %Hninfo'])]".
       destruct ninfo as [[[[enqid' γl'] γsl'] v'] l'].
       iDestruct (mono_list_lb_own_get with "CL●3") as "#CL◯3".
-      (* TODO: It seems [mono_list_idx_own_get] does not work well in vProp. Need fix *)
-      rewrite (@mono_list_idx_own_get _ _ _ γcl CL3 (length omoh3 + 1)); [|done].
+      iDestruct (@mono_list_idx_own_get _ _ _ γcl CL3 (length omoh3 + 1) with "CL◯3") as "{CL◯3}CL◯3"; [done|].
       repeat iExists _. iFrame "OMOl2◯ CL◯3". iPureIntro. split_and!; [|done]. subst Ml2. set_solver-. }
 
   iDestruct (OmoUB_from_gen with "M●3") as "#MAXgen_deqId".
@@ -1799,7 +1801,7 @@ Proof.
         { rewrite app_length take_length /= Nat.min_l; [done|].
           rewrite -omo_write_op_length. apply lookup_lt_Some in Hstgen.
           rewrite -(omo_stlist_length _ _ _ OMO_GOOD3) in Hstgen. lia. }
-        rewrite EQ drop_app. clear EQ.
+        rewrite EQ drop_app_length. clear EQ.
         have EQ : CL3.*1.*1.*1.*1 !! (length omoh3) = Some enqid2.
         { apply (f_equal ((!!) 0)) in Hstdropdrop. by rewrite lookup_drop Nat.add_0_r /= in Hstdropdrop. }
         rewrite (drop_S CL3.*1.*1.*1.*1 tst.1.1.1) in Hstdropdrop; [|done].

@@ -101,13 +101,13 @@ Qed.
 
 Definition Head : interpO Σ unitProtocol :=
   (λ b _ _ _ _ v,
-    ∃ x, ⌜v = #(LitLoc x)⌝ ∗
+    ∃ (x : loc), ⌜v = #(LitLoc x)⌝ ∗
     ∃ γt, (∃ γ' t', GPS_iPP (msqueLN x γt) (Link γt) (x >> link) t' Null #null γ') ∗
     if b then UTok γt else True)%I.
 
 Definition Tail : interpO Σ unitProtocol :=
   (λ _ _ _ _ _ v,
-    ∃ x, ⌜v = #(LitLoc x)⌝ ∗
+    ∃ (x : loc), ⌜v = #(LitLoc x)⌝ ∗
     ∃ γt, (∃ γ' t', GPS_iPP (msqueLN x γt) (Link γt) (x >> link) t' Null #null γ'))%I.
 
 Definition Queue (q : loc) : vProp :=
@@ -426,15 +426,7 @@ Proof.
       |by left|by right|by right| |].
     { iSplitL ""; last iSplitL ""; [..|done].
       { iIntros "!> !>" (t0 [] v0 _). by iApply Head_is_comparable_loc. }
-      iIntros (t0 [] Lt0). iSplitL ""; first iSplitL ""; [|iSplitL ""|..].
-      - iIntros "!>" (l' NEq).
-        iDestruct 1 as (l3) "[>% HP]". simplify_eq.
-        iDestruct "HP" as (γt3) "[HP Tok]". iNext.
-        iDestruct "HP" as (γ3 t3) "HP".
-        iMod (GPS_iPP_own_loc_prim _ _ _ _ _ _ _ _
-                (⊤ ∖ ↑msqueQN q ∖ ↑nroot.@"msqueueLN".@l3) with "HP") as (C) "HP";
-                [solve_ndisj|solve_ndisj|].
-        iModIntro. iExists 1%Qp, C. rewrite shift_0. iFrame "HP".
+      iIntros (t0 [] Lt0). iSplitL ""; first iSplitL "".
       - rewrite -bi.later_sep. iIntros "!> Head !> !>".
         by iDestruct (Head_main_dup with "Head") as "[$ $]".
       - iIntros "_ Hd".

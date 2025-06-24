@@ -32,7 +32,7 @@ Lemma QueueInv_graph_master_acc_instance :
     graph_master γg (1/2) G ∗
     (graph_master γg (1/2) G -∗ QueueInv γg q G).
 Proof.
-  intros. iDestruct 1 as (?) "QI".
+  intros. iDestruct 1 as (Q) "QI".
   iDestruct (sq.(spec_abs_graph.QueueInv_graph_master_acc) with "QI") as "[$ Close]".
   iIntros "Gm". iSpecialize ("Close" with "Gm"). by iExists Q.
 Qed.

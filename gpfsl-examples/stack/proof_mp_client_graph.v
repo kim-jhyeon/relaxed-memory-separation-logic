@@ -139,7 +139,7 @@ Section Stack.
       iDestruct (graph_master_consistent with "Gm") as %EGC.
       iSpecialize ("SI" with "[$Gm]").
       iAaccIntro with "SI".
-      { iIntros "SI !>". iFrame. iNext. rewrite /StackInv1. iExists G. iFrame. }
+      { iIntros "SI !>". iFrame. }
 
       iIntros (v V' G' pushId popId push1 pop Vpush M') "(SI' & sV' & Local & F)".
       iDestruct "F" as %((SubG' & SubM' & Sub' & Sub'') & CASE).

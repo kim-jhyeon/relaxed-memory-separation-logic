@@ -103,7 +103,7 @@ Definition dequeue_spsc_spec' {Σ} `{!noprolG Σ, !inG Σ (graphR qevent)}
   (dequeue : val) (Consumer : ConsumerT Σ) (SPSCInv : SPSCInvT Σ) : Prop :=
   ∀ N (DISJ: N ## histN) (q : loc) tid γg γed
     G1 M ds1 V (i := length ds1),
-  ⊒V -∗ Consumer N γg γed q G1 M ds1 -∗
+  ⊒V ⊢ Consumer N γg γed q G1 M ds1 -∗
   <<< ∀ G es ds, ▷ SPSCInv γg γed q G es ds >>>
     dequeue [ #q] @ tid; ↑N
   <<< ∃ (v: Z) V' G' ds' enqId deqId enq deq Vdeq M',
@@ -184,10 +184,10 @@ Section properties.
 Lemma Produced_mono G G' es (SubGG' : G ⊑ G') :
   Produced G es → Produced G' es.
 Proof.
-  destruct SubGG'. destruct 1. constructor.
-  - intros. specialize (ENQS _ _ Ei) as (eV & v &?&?). exists eV, v.
+  destruct SubGG'. intros [ENQS ENQ_SEQ]. constructor.
+  - intros i e Ei. specialize (ENQS _ _ Ei) as (eV & v &?&?). exists eV, v.
     split; [by eapply prefix_lookup_Some|done].
-  - intros ?????????.
+  - intros i1 i2 e1 e2 eV2 EID1 EID2 EV2 SEQ.
     specialize (ENQS _ _ EID2) as (eV2' & ? & EV2' & ?).
     eapply (ENQ_SEQ i1 i2); [done|done|by eapply prefix_lookup_inv|done].
 Qed.
@@ -195,10 +195,10 @@ Qed.
 Lemma Consumed_mono G G' ds (SubGG' : G ⊑ G') :
   Consumed G ds → Consumed G' ds.
 Proof.
-  destruct SubGG'. destruct 1. constructor.
-  - intros. specialize (DEQS _ _ Di) as (dV & v &?&?). exists dV, v.
+  destruct SubGG'. intros [DEQS DEQ_SEQ]. constructor.
+  - intros i d Di. specialize (DEQS _ _ Di) as (dV & v &?&?). exists dV, v.
     split; [by eapply prefix_lookup_Some|done].
-  - intros ?????????.
+  - intros i1 i2 e1 e2 eV2 EID1 EID2 EV2 SEQ.
     specialize (DEQS _ _ EID2) as (dV2' & ? & DV2' &?).
     eapply (DEQ_SEQ i1 i2); [done|done|by eapply prefix_lookup_inv|done].
 Qed.
@@ -206,15 +206,15 @@ Qed.
 Lemma EmpDeqs_mono G G' xs (SubGG' : G ⊑ G') :
   EmpDeqs G xs → EmpDeqs G' xs.
 Proof.
-  destruct SubGG'. destruct 1. constructor.
-  - intros. specialize (EMPS _ _ XI) as (xV & ? & ?). exists xV.
+  destruct SubGG'. intros [EMPS]. constructor.
+  - intros i x XI. specialize (EMPS _ _ XI) as (xV & ? & ?). exists xV.
     split; [by eapply prefix_lookup_Some|done].
 Qed.
 
 Lemma matches_stable G G' es ds (SubGG' : G ⊑ G') (ComG' : G'.(com) = G.(com)) :
   matches G es ds → matches G' es ds.
 Proof.
-  destruct SubGG'. intros MATCH ??. specialize (MATCH i d). split.
+  destruct SubGG'. intros MATCH i d. specialize (MATCH i d). split.
   - move/MATCH => [e][Ei]Com. eauto.
   - move=> [e][Ei]Com. apply MATCH. exists e. split; [done|]. set_solver.
 Qed.

@@ -22,7 +22,6 @@ orc11/memory.v
 orc11/tview.v
 orc11/thread.v
 orc11/progress.v
-orc11/weak_lat_solver.v
 
 
 # Language Definitions
@@ -57,6 +56,7 @@ gpfsl/base_logic/iwp.v
 
 # Surface-level Logic
 gpfsl/logic/relacq.v
+gpfsl/logic/sc.v
 gpfsl/logic/lifting.v
 gpfsl/logic/proofmode.v
 ## Invariants
@@ -83,22 +83,6 @@ gpfsl/logic/new_delete.v
 gpfsl/logic/atomic_exchange.v
 gpfsl/logic/diverge.v
 gpfsl/logic/arith.v
-
-## Diaframe stuff
-gpfsl/diaframe/vprop_weakestpre.v
-gpfsl/diaframe/vprop_weakestpre_logatom.v
-gpfsl/diaframe/atom_spec_notation.v
-gpfsl/diaframe/spec_notation.v
-gpfsl/diaframe/base_specs.v
-gpfsl/diaframe/omo_specs.v
-gpfsl/diaframe/omo_hints.v
-gpfsl/diaframe/base_hints.v
-gpfsl/diaframe/inv_hints.v
-gpfsl/diaframe/proof_automation.v
-gpfsl/diaframe/lattice_hints.v
-gpfsl/diaframe/view_hints.v
-gpfsl/diaframe/mono_list_hints.v
-gpfsl/diaframe/ghost_map_hints.v
 
 # GPS protocols
 ## Model
@@ -135,9 +119,9 @@ gpfsl-examples/set_helper.v
 gpfsl-examples/big_op.v
 gpfsl-examples/gset_disj.v
 gpfsl-examples/algebra/mono_list_list.v
-gpfsl-examples/algebra/mono_list.v
 gpfsl-examples/algebra/set.v
-gpfsl-examples/algebra/saved_vprop.v
+gpfsl-examples/logic/saved_vprop.v
+gpfsl-examples/logic/mono_list.v
 
 ## Event
 gpfsl-examples/event/event.v
@@ -158,7 +142,8 @@ gpfsl-examples/omo/omo_history.v
 gpfsl-examples/omo/omo.v
 gpfsl-examples/omo/omo_preds.v
 gpfsl-examples/omo/append_only_loc.v
-gpfsl-examples/omo/omo_preds_diaframe.v
+gpfsl-examples/omo/reachability_base.v
+gpfsl-examples/omo/reachability.v
 ## Message-Passing
 gpfsl-examples/mp/code.v
 gpfsl-examples/mp/spec.v
@@ -168,16 +153,20 @@ gpfsl-examples/mp/proof_gen_inv.v
 ## Locks
 gpfsl-examples/lock/code_ticket_lock.v
 gpfsl-examples/lock/code_spin_lock.v
+gpfsl-examples/lock/code_flag_mutex.v
+gpfsl-examples/lock/code_peterson.v
 gpfsl-examples/lock/spec_lock.v
 gpfsl-examples/lock/spec_lock_history.v
 gpfsl-examples/lock/spec_trylock_history.v
 gpfsl-examples/lock/spec_trylock_composition.v
+gpfsl-examples/lock/spec_flag_mutex.v
+gpfsl-examples/lock/spec_peterson.v
 gpfsl-examples/lock/proof_ticket_lock_gps.v
-# gpfsl-examples/lock/proof_spin_lock.v
-# gpfsl-examples/lock/proof_spin_lock_diaframe.v
+gpfsl-examples/lock/proof_spin_lock.v
 gpfsl-examples/lock/proof_spin_lock_trylock_history.v
-gpfsl-examples/lock/proof_spin_lock_trylock_history_diaframe.v
 gpfsl-examples/lock/proof_spin_lock_trylock_composition.v
+gpfsl-examples/lock/proof_flag_mutex.v
+gpfsl-examples/lock/proof_peterson.v
 gpfsl-examples/lock/proof_omo_client.v
 ## Circular Buffer
 gpfsl-examples/circ_buff/code.v
@@ -191,10 +180,7 @@ gpfsl-examples/stack/stack_event_omo.v
 gpfsl-examples/stack/spec_graph.v
 gpfsl-examples/stack/spec_history.v
 gpfsl-examples/stack/spec_treiber_composition.v
-gpfsl-examples/stack/spec_treiber_composition_diaframe.v
 gpfsl-examples/stack/spec_elim_composition.v
-gpfsl-examples/stack/spec_elim_composition_diaframe.v
-gpfsl-examples/stack/spec_history_old.v
 gpfsl-examples/stack/spec_abs.v
 gpfsl-examples/stack/code_na.v
 gpfsl-examples/stack/code_treiber.v
@@ -205,18 +191,12 @@ gpfsl-examples/stack/proof_treiber_gps.v
 gpfsl-examples/stack/proof_treiber_graph.v
 gpfsl-examples/stack/proof_treiber_history.v
 gpfsl-examples/stack/proof_treiber_composition.v
-gpfsl-examples/stack/proof_treiber_history_old.v
-gpfsl-examples/stack/proof_history_abs.v
-gpfsl-examples/stack/proof_treiber_history_diaframe.v
-gpfsl-examples/stack/proof_treiber_composition_diaframe.v
 gpfsl-examples/stack/proof_mp_client_graph.v
-gpfsl-examples/stack/proof_mp_client_history.v
 gpfsl-examples/stack/proof_elim_graph.v
 gpfsl-examples/stack/proof_elim_graph_closed.v
 gpfsl-examples/stack/proof_elim_history.v
 gpfsl-examples/stack/proof_elim_composition.v
 gpfsl-examples/stack/proof_omo_client.v
-gpfsl-examples/stack/proof_elim_composition_diaframe.v
 ## Queue
 gpfsl-examples/queue/spec_per_elem.v
 gpfsl-examples/queue/event.v
@@ -228,6 +208,7 @@ gpfsl-examples/queue/spec_history.v
 gpfsl-examples/queue/spec_composition.v
 gpfsl-examples/queue/code_ms.v
 gpfsl-examples/queue/code_ms_tailcas.v
+gpfsl-examples/queue/code_ms_tailinv.v
 gpfsl-examples/queue/code_hw.v
 gpfsl-examples/queue/code_producer_consumer.v
 gpfsl-examples/queue/proof_ms_gps.v
@@ -239,8 +220,8 @@ gpfsl-examples/queue/proof_mp_graph.v
 gpfsl-examples/queue/proof_mp2_graph.v
 gpfsl-examples/queue/proof_ms_abs_graph.v
 gpfsl-examples/queue/proof_ms_history.v
-gpfsl-examples/queue/proof_ms_history_diaframe.v
 gpfsl-examples/queue/proof_ms_composition.v
+gpfsl-examples/queue/proof_ms_tailinv.v
 gpfsl-examples/queue/proof_ms_closed.v
 gpfsl-examples/queue/proof_spsc_graph.v
 gpfsl-examples/queue/proof_producer_consumer.v
@@ -253,15 +234,12 @@ gpfsl-examples/exchanger/code_split.v
 gpfsl-examples/exchanger/spec_graph.v
 gpfsl-examples/exchanger/spec_graph_piggyback.v
 gpfsl-examples/exchanger/spec_graph_resource.v
-# gpfsl-examples/exchanger/spec_history.v
 gpfsl-examples/exchanger/spec_composition.v
-gpfsl-examples/exchanger/spec_composition_diaframe.v
 gpfsl-examples/exchanger/proof_graph_piggyback.v
 gpfsl-examples/exchanger/proof_graph.v
 gpfsl-examples/exchanger/proof_graph_resource.v
 gpfsl-examples/exchanger/proof_graph_resource_closed.v
 gpfsl-examples/exchanger/proof_composition.v
-gpfsl-examples/exchanger/proof_composition_diaframe.v
 gpfsl-examples/exchanger/proof_sequential_client.v
 gpfsl-examples/exchanger/proof_mp_client.v
 ## Folly library
@@ -276,15 +254,150 @@ gpfsl-examples/folly/spec_mpmcqueue_history.v
 gpfsl-examples/folly/spec_mpmcqueue_composition.v
 gpfsl-examples/folly/proof_turnSequencer_history.v
 gpfsl-examples/folly/proof_turnSequencer_composition.v
-gpfsl-examples/folly/proof_turnSequencer_composition_diaframe.v
 gpfsl-examples/folly/proof_singleElementQueue_history.v
 gpfsl-examples/folly/proof_singleElementQueue_composition.v
-gpfsl-examples/folly/proof_singleElementQueue_composition_diaframe.v
 gpfsl-examples/folly/proof_mpmcqueue_history.v
 gpfsl-examples/folly/proof_mpmcqueue_composition.v
-gpfsl-examples/folly/proof_mpmcqueue_composition_diaframe.v
 ## Arc
 gpfsl-examples/arc/code.v
 gpfsl-examples/arc/spec_composition.v
+gpfsl-examples/arc/proof_composition_def_lemma.v
+gpfsl-examples/arc/proof_composition_clone.v
+gpfsl-examples/arc/proof_composition_create_count.v
+gpfsl-examples/arc/proof_composition_drop.v
+gpfsl-examples/arc/proof_composition_unwrap.v
+gpfsl-examples/arc/proof_composition_upgrade_downgrade.v
 gpfsl-examples/arc/proof_composition.v
 gpfsl-examples/arc/proof_omo_client.v
+## Harris (set version)
+gpfsl-examples/harris/code_harris_operations.v
+gpfsl-examples/harris/code_harris_find.v
+gpfsl-examples/harris/code_harris_michael_find.v
+gpfsl-examples/harris/code_harris_herlihy_shavit_find.v
+gpfsl-examples/harris/spec_harris.v
+gpfsl-examples/harris/proof_harris_def_lemma.v
+gpfsl-examples/harris/proof_harris_new.v
+gpfsl-examples/harris/proof_harris_insert.v
+gpfsl-examples/harris/proof_harris_delete.v
+gpfsl-examples/harris/proof_harris_lookup.v
+gpfsl-examples/harris/proof_harris_find.v
+gpfsl-examples/harris/proof_harris_michael_find.v
+gpfsl-examples/harris/proof_harris_herlihy_shavit_find.v
+gpfsl-examples/harris/proof_harris.v
+## Harris (map version)
+gpfsl-examples/harris/map/code_harris_operations.v
+gpfsl-examples/harris/map/code_harris_find.v
+gpfsl-examples/harris/map/code_harris_michael_find.v
+gpfsl-examples/harris/map/code_harris_herlihy_shavit_find.v
+gpfsl-examples/harris/map/spec_harris.v
+gpfsl-examples/harris/map/proof_harris_def_lemma.v
+gpfsl-examples/harris/map/proof_harris_new.v
+gpfsl-examples/harris/map/proof_harris_insert.v
+gpfsl-examples/harris/map/proof_harris_delete.v
+gpfsl-examples/harris/map/proof_harris_lookup.v
+gpfsl-examples/harris/map/proof_harris_find.v
+gpfsl-examples/harris/map/proof_harris_michael_find.v
+gpfsl-examples/harris/map/proof_harris_herlihy_shavit_find.v
+gpfsl-examples/harris/map/proof_harris.v
+## Skiplist
+gpfsl-examples/skiplist/code_skiplist.v
+gpfsl-examples/skiplist/spec_skiplist.v
+gpfsl-examples/skiplist/proof_skiplist_def_lemma.v
+gpfsl-examples/skiplist/proof_skiplist_new.v
+gpfsl-examples/skiplist/proof_skiplist_insert.v
+gpfsl-examples/skiplist/proof_skiplist_delete.v
+gpfsl-examples/skiplist/proof_skiplist_find.v
+gpfsl-examples/skiplist/proof_skiplist_contains.v
+gpfsl-examples/skiplist/proof_skiplist_node_alloc.v
+gpfsl-examples/skiplist/proof_skiplist_insert_next_set.v
+gpfsl-examples/skiplist/proof_skiplist_delete_upper_level.v
+gpfsl-examples/skiplist/proof_skiplist.v
+## Priority queue
+gpfsl-examples/priority_queue/code_priority_queue.v
+gpfsl-examples/priority_queue/spec_priority_queue.v
+gpfsl-examples/priority_queue/proof_queue_def_lemma.v
+gpfsl-examples/priority_queue/proof_queue_find.v
+gpfsl-examples/priority_queue/proof_queue_insert_next_set.v
+gpfsl-examples/priority_queue/proof_queue_insert.v
+gpfsl-examples/priority_queue/proof_queue_delete_upper_level.v
+gpfsl-examples/priority_queue/proof_queue_delete.v
+gpfsl-examples/priority_queue/proof_queue_node_alloc.v
+gpfsl-examples/priority_queue/proof_queue_new.v
+gpfsl-examples/priority_queue/proof_removemin.v
+gpfsl-examples/priority_queue/proof_priority_queue.v
+gpfsl-examples/priority_queue/proof_client.v
+
+## SMR
+gpfsl-examples/smr/notation.v
+gpfsl-examples/smr/code_slot_bag.v
+gpfsl-examples/smr/code_slot_bag_onat.v
+gpfsl-examples/smr/code_retired_list.v
+gpfsl-examples/smr/spec_slot_bag.v
+gpfsl-examples/smr/spec_slot_bag_onat.v
+gpfsl-examples/smr/spec_retired_list.v
+gpfsl-examples/smr/proof_slot_bag.v
+gpfsl-examples/smr/proof_slot_bag_onat.v
+gpfsl-examples/smr/proof_retired_list.v
+gpfsl-examples/smr/helpers/list.v
+gpfsl-examples/smr/helpers/map.v
+gpfsl-examples/smr/helpers/nat.v
+gpfsl-examples/smr/helpers/set.v
+gpfsl-examples/smr/helpers/encode.v
+gpfsl-examples/smr/algebra/coPneset.v
+gpfsl-examples/smr/algebra/coP_auth.v
+gpfsl-examples/smr/algebra/coP_gmap_view.v
+gpfsl-examples/smr/logic/coP_ghost_map.v
+gpfsl-examples/smr/logic/dvcinv.v
+gpfsl-examples/smr/logic/epoch_history.v
+gpfsl-examples/smr/logic/ghost_vars.v
+gpfsl-examples/smr/logic/mono_nat.v
+gpfsl-examples/smr/logic/mono_nats.v
+gpfsl-examples/smr/logic/reclamation.v
+gpfsl-examples/smr/logic/token2.v
+gpfsl-examples/smr/logic/node_link_history.v
+gpfsl-examples/smr/common.v
+gpfsl-examples/smr/rcu/code.v
+gpfsl-examples/smr/rcu/base_spec.v
+gpfsl-examples/smr/rcu/base_proof_def_lemma.v
+gpfsl-examples/smr/rcu/base_proof_guard_new.v
+gpfsl-examples/smr/rcu/base_proof_guard_activate.v
+gpfsl-examples/smr/rcu/base_proof_guard_deactivate.v
+gpfsl-examples/smr/rcu/base_proof_guard_acc.v
+gpfsl-examples/smr/rcu/base_proof_guard_protected.v
+gpfsl-examples/smr/rcu/base_proof_guard_drop.v
+gpfsl-examples/smr/rcu/base_proof_guard_drop_inactive.v
+gpfsl-examples/smr/rcu/base_proof_do_reclamation.v
+gpfsl-examples/smr/rcu/base_proof_retire.v
+gpfsl-examples/smr/rcu/base_proof_rcu_domain_register.v
+gpfsl-examples/smr/rcu/base_proof_rcu_domain_new.v
+gpfsl-examples/smr/rcu/base_proof_rcu_auth_guard_subset.v
+gpfsl-examples/smr/rcu/base_proof_guard_not_retired.v
+gpfsl-examples/smr/rcu/base_proof_guard_seen_retired.v
+gpfsl-examples/smr/rcu/base_proof_guard_retireperm_agree.v
+gpfsl-examples/smr/rcu/base_proof_guardedblockinfo_agree.v
+gpfsl-examples/smr/rcu/base_proof_seenretired_retiredinfo.v
+gpfsl-examples/smr/rcu/base_proof.v
+gpfsl-examples/smr/rcu/traversal_spec.v
+gpfsl-examples/smr/rcu/traversal_proof.v
+
+## SMR examples
+gpfsl-examples/smr/proof_client.v
+### Queue + RCU
+gpfsl-examples/queue/code_ms_rcu.v
+gpfsl-examples/queue/spec_rcu.v
+gpfsl-examples/queue/proof_ms_rcu.v
+### Linked list + RCU
+gpfsl-examples/harris/code_harris_operations_rcu.v
+gpfsl-examples/harris/code_harris_find_rcu.v
+gpfsl-examples/harris/code_harris_michael_find_rcu.v
+gpfsl-examples/harris/code_harris_herlihy_shavit_find_rcu.v
+gpfsl-examples/harris/spec_harris_rcu.v
+gpfsl-examples/harris/proof_harris_def_lemma_rcu.v
+gpfsl-examples/harris/proof_harris_find_rcu.v
+gpfsl-examples/harris/proof_harris_michael_find_rcu.v
+gpfsl-examples/harris/proof_harris_herlihy_shavit_find_rcu.v
+gpfsl-examples/harris/proof_harris_insert_rcu.v
+gpfsl-examples/harris/proof_harris_delete_rcu.v
+gpfsl-examples/harris/proof_harris_lookup_rcu.v
+gpfsl-examples/harris/proof_harris_new_rcu.v
+gpfsl-examples/harris/proof_harris_rcu.v

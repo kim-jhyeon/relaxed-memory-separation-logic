@@ -6,7 +6,7 @@ From iris.proofmode Require Import tactics.
 From iris.bi Require Import fractional.
 
 From gpfsl.base_logic Require Import meta_data.
-From gpfsl.examples.algebra Require Import mono_list mono_list_list.
+From gpfsl.examples.logic Require Import mono_list.
 From gpfsl.logic Require Import logatom atomics invariants.
 
 From gpfsl.logic Require Import repeat_loop new_delete.
@@ -17,6 +17,9 @@ From gpfsl.logic Require Import logatom.
 From gpfsl.examples.omo Require Import omo omo_event omo_history omo_preds.
 
 Require Import iris.prelude.options.
+
+Local Instance frame_exist_instantiate_disabled :
+  FrameInstantiateExistDisabled := {}.
 
 (* Append-only location: an abstraction of shared location with an invariant that new written messages are written at the latest timestamp *)
 
@@ -62,9 +65,10 @@ Global Instance loc_interpretable : Interpretable loc_event loc_state :=
 (** Ghost construction of append-only-location **)
 (* Note that it does not involve `omoGeneralG`. It should be assumed in addition to `appendOnlyLocG` *)
 Class appendOnlyLocG Σ := AppendOnlyLocG {
-  omo_predsG :> omoSpecificG Σ loc_event loc_state;
-  loc_writesG :> mono_listG event_id Σ;
-  mono_MLG :> mono_listG (time * val * view) Σ;
+  (* `omo_predsG` instance shouldn't be local, because type inference for `OmoEinfo`'s `absStateT` relies on it. *)
+  omo_predsG :: omoSpecificG Σ loc_event loc_state;
+  #[local] loc_writesG :: mono_listG event_id Σ;
+  #[local] mono_MLG :: mono_listG (time * val * view) Σ;
 }.
 
 Definition appendOnlyLocΣ : gFunctors := #[omoSpecificΣ loc_event loc_state; mono_listΣ event_id; mono_listΣ (time * val * view)].
@@ -195,6 +199,24 @@ Proof.
   iDestruct (view_at_intro with "SW1") as (?) "[_ SW1]".
   iDestruct (view_at_intro with "SW2") as (?) "[_ SW2]".
   iApply (swriter_token_exclusive_obj with "SW1 SW2").
+Qed.
+
+Lemma append_only_loc_exclusive_obj l γe γe' uf uf' ty ty' V1 V2 :
+  @{V1} append_only_loc l γe uf ty -∗ @{V2} append_only_loc l γe' uf' ty' -∗ False.
+Proof.
+  iIntros "H1 H2". rewrite append_only_loc_eq.
+  iDestruct "H1" as (??????????) "(%&%& _ & _ & _ & _ & l↦ & _)".
+  iDestruct "H2" as (??????????) "(%&%& _ & _ & _ & _ & l↦' & _)".
+  by iDestruct (AtomicPtsTo_exclusive_obj with "l↦ l↦'") as %?.
+Qed.
+
+Lemma append_only_loc_exclusive l γe γe' uf uf' ty ty' :
+  append_only_loc l γe uf ty -∗ append_only_loc l γe' uf' ty' -∗ False.
+Proof.
+  iIntros "H1 H2".
+  iDestruct (view_at_intro with "H1") as (?) "[_ H1]".
+  iDestruct (view_at_intro with "H2") as (?) "[_ H2]".
+  by iApply (append_only_loc_exclusive_obj with "H1 H2").
 Qed.
 
 Lemma swriter_token_type_obj_1 l γe V1 V2 es uf ty :
@@ -417,10 +439,10 @@ Proof.
     rewrite last_lookup in MLlast. eexists. done.
 Qed.
 
-Lemma append_only_loc_swriter_from_na_rel l (vl : lit) (P : vProp) :
+Lemma append_only_loc_swriter_from_na_rel_cofinite (G : gset gname) l (vl : lit) (P : vProp) :
   vl ≠ LitPoison →
   P -∗ l ↦ #vl -∗
-  |==> ∃ γe γs V eV (omo := omo_append_w [] 0%nat []),
+  |==> ∃ γe γs V eV (omo := omo_append_w [] 0%nat []), ⌜ γe ∉ G ⌝ ∗
     ⊒V ∗
     OmoAuth γe γs (1/2)%Qp [eV] omo [(0%nat, (#vl, V))] _ ∗
     @{V} (OmoEview γe {[0%nat]} ∗ P ∗ swriter_token l γe (omo_write_op omo)) ∗
@@ -449,16 +471,17 @@ Proof.
   iMod (mono_list_own_alloc ML) as (γm) "[ML● #ML◯]".
   remember (encode (γl,γw,γm)) as γx eqn:Hγx.
 
-  iMod (OmoAuth_alloc_Gname_no_Token eVinit stinit γx) as (γe γs) "(M● & #⊒M & #einit✓eVinit & #einit↪stinit & #Hγx & WCOMMIT)".
+  iMod (OmoAuth_alloc_Gname_no_Token_cofinite G eVinit stinit γx) as (γe γs)
+    "(%HG & M● & #⊒M & #einit✓eVinit & #einit↪stinit & #Hγx & WCOMMIT)".
   { by apply loc_step_WriteE. } { done. }
   iDestruct (OmoHbToken_finish with "M●") as "[M● M●']".
 
-  iModIntro. iExists γe,γs,V,eVinit. iFrame "⊒V M● P@V ⊒M WCOMMIT einit✓eVinit".
+  iModIntro. iExists γe,γs,V,eVinit. iSplit; [done|]. iFrame "⊒V M● P@V ⊒M WCOMMIT einit✓eVinit".
   iDestruct "ES●" as "[ES●1 [ES●2 ES●3]]". iDestruct "ML●" as "[ML●1 [ML●2 ML●3]]".
   iCombine "ES●1 ES●3" as "ES●1". iCombine "ML●1 ML●3" as "ML●1".
   iSplitL "ES●1 ML●1"; last iSplitL; try done.
   - rewrite swriter_token_eq. iExists γx,γl,γw,γm,ML,t,#vl,V. iFrame "∗#%". done.
-  - rewrite append_only_loc_eq. iExists γx,γl,γw,γm,γs,_,_,_. iExists _,[(t,#vl,V)],_. iFrame "∗#%". iSplit.
+  - rewrite append_only_loc_eq. iExists γx,γl,γw,γm,γs,_,_,_. iExists _,[(t,#vl,V)],_. iFrame "∗% Hγx". iSplit.
     + rewrite /OMO_ML_valid big_sepL2_singleton. iExists einit,[],eVinit,t,#vl,V. iFrame "#". rewrite big_sepL_nil. done.
     + iPureIntro. split_and!; try done.
       * rewrite /ML_time_mono. intros. rewrite !list_lookup_fmap in H,H0. destruct i1, i2; try done. lia.
@@ -472,6 +495,40 @@ Proof.
       * rewrite /uf_valid. intros. rewrite lookup_singleton_Some in H. destruct H as [<- EQ]. inversion EQ. subst v V0. clear EQ.
         right. rewrite /no_earlier_time. intros. destruct H as [[v' V'] Ht'].
         rewrite lookup_singleton_Some in Ht'. destruct Ht' as [<- EQ]. inversion EQ. subst v' V'. clear EQ. done.
+Qed.
+
+Lemma append_only_loc_swriter_from_na_rel l (vl : lit) (P : vProp) :
+  vl ≠ LitPoison →
+  P -∗ l ↦ #vl -∗
+  |==> ∃ γe γs V eV (omo := omo_append_w [] 0%nat []),
+    ⊒V ∗
+    OmoAuth γe γs (1/2)%Qp [eV] omo [(0%nat, (#vl, V))] _ ∗
+    @{V} (OmoEview γe {[0%nat]} ∗ P ∗ swriter_token l γe (omo_write_op omo)) ∗
+    append_only_loc l γe ∅ swriter ∗
+    OmoTokenW γe 0%nat ∗
+    OmoEinfo γe 0%nat eV ∗
+    ⌜ eV.(type) = WriteE (#vl, V) ∧ eV.(sync) = V ⌝.
+Proof.
+  iIntros "%NPoison P l↦".
+  iMod (append_only_loc_swriter_from_na_rel_cofinite ∅ with "P l↦") as (????) "[_ H]"; [done|].
+  iModIntro. repeat iExists _. iFrame "H".
+Qed.
+
+Lemma append_only_loc_swriter_from_na_cofinite (G : gset gname) l (vl : lit) :
+  vl ≠ LitPoison →
+  l ↦ #vl -∗
+  |==> ∃ γe γs V eV (omo := omo_append_w [] 0%nat []), ⌜ γe ∉ G ⌝ ∗
+    ⊒V ∗
+    OmoAuth γe γs (1/2)%Qp [eV] omo [(0%nat, (#vl, V))] _ ∗
+    @{V} (OmoEview γe {[0%nat]} ∗ swriter_token l γe (omo_write_op omo)) ∗
+    append_only_loc l γe ∅ swriter ∗
+    OmoTokenW γe 0%nat ∗
+    OmoEinfo γe 0%nat eV ∗
+    ⌜ eV.(type) = WriteE (#vl, V) ∧ eV.(sync) = V ⌝.
+Proof.
+  iIntros "%NPoison l↦".
+  iMod (append_only_loc_swriter_from_na_rel_cofinite G _ _ emp with "[] l↦") as (????) "(H & H1 & H2 & (H3 & _ & H4) & H5)"; try done.
+  iModIntro. repeat iExists _. iFrame.
 Qed.
 
 Lemma append_only_loc_swriter_from_na l (vl : lit) :
@@ -489,6 +546,27 @@ Proof.
   iIntros "%NPoison l↦".
   iMod (append_only_loc_swriter_from_na_rel _ _ emp with "[] l↦") as (????) "(H1 & H2 & (H3 & _ & H4) & H5)"; try done.
   iModIntro. repeat iExists _. iFrame.
+Qed.
+
+Lemma append_only_loc_cas_only_from_na_rel_cofinite (G : gset gname) l (vl : lit) (P : vProp) :
+  vl ≠ LitPoison →
+  P -∗ l ↦ #vl -∗
+  |==> ∃ γe γs V eV (omo := omo_append_w [] 0%nat []), ⌜ γe ∉ G ⌝ ∗
+    ⊒V ∗
+    OmoAuth γe γs (1/2)%Qp [eV] omo [(0%nat, (#vl, V))] _ ∗
+    @{V} (OmoEview γe {[0%nat]} ∗ P) ∗
+    append_only_loc l γe ∅ cas_only ∗
+    OmoTokenW γe 0%nat ∗
+    OmoEinfo γe 0%nat eV ∗
+    ⌜ eV.(type) = WriteE (#vl, V) ∧ eV.(sync) = V ⌝.
+Proof.
+  iIntros "%NPoison P l↦".
+  iMod (append_only_loc_swriter_from_na_rel_cofinite G with "P l↦") as (????)
+    "(H & #⊒V & M● & (#⊒M & P@V & SW) & omo↦ & WCOMMIT & #elem & Pures)"; [done|].
+  iDestruct (view_at_elim with "⊒V SW") as "SW".
+  iDestruct (swriter_to_cas_only with "omo↦ SW") as "omo↦".
+
+  iModIntro. iExists γe,γs,V,eV. iFrame "∗#%".
 Qed.
 
 Lemma append_only_loc_cas_only_from_na_rel l (vl : lit) (P : vProp) :
@@ -528,16 +606,15 @@ Proof.
   iModIntro. repeat iExists _. iFrame.
 Qed.
 
-Lemma append_only_loc_to_na Ec l γe γs q E omo mo uf ty :
+Lemma append_only_loc_to_na_without_OmoAuth Ec l γe uf ty :
   ↑histN ⊆ Ec →
-  ⎡ hist_inv ⎤ -∗ OmoAuth γe γs q E omo mo _ -∗ append_only_loc l γe uf ty ={Ec}=∗
-  ∃ v e eV, l ↦ v ∗ OmoAuth γe γs (q + 1/2)%Qp E omo mo _ ∗ OmoEinfo γe e eV ∗
+  ⎡ hist_inv ⎤ -∗ append_only_loc l γe uf ty ={Ec}=∗
+  ∃ v γs E omo mo e eV, l ↦ v ∗ OmoAuth γe γs (1/2)%Qp E omo mo _ ∗ OmoEinfo γe e eV ∗
     ⌜ last (omo_write_op omo) = Some e ∧ (loc_event_msg eV.(type)).1 = v ⌝.
 Proof.
-  iIntros "%INCL #HInv M● omo↦". rewrite append_only_loc_eq.
-  iDestruct "omo↦" as (??????????) "(%& %Hγx & #Hγx & M●' & ES● & ML● & l↦ & #ML✓ & (%ML_t_valid & %ζ_comp & %ζ_ML_valid & %ζ_uf_valid & %Hty))".
-  iDestruct (OmoAuth_agree with "M● M●'") as %(<- & <- & <- & <-).
-  iCombine "M● M●'" as "M●".
+  iIntros "%INCL #HInv omo↦". rewrite append_only_loc_eq.
+  iDestruct "omo↦" as (??????????) "(%& %Hγx & #Hγx & M● & ES● & ML● & l↦ & #ML✓ &
+    (%ML_t_valid & %ζ_comp & %ζ_ML_valid & %ζ_uf_valid & %Hty))".
 
   iMod (AtomicPtsTo_to_na with "HInv l↦") as (t v) "[l↦ [%VAL %LATEST]]"; [done|].
   iDestruct (OmoAuth_wf with "M●") as %[OMO_GOOD _].
@@ -581,16 +658,32 @@ Proof.
   iDestruct (big_sepL2_lookup with "ML✓") as (??????) "((%EQ1 & %eVEV & %EQ2) & #e✓eV & _)"; [done|done|].
   inversion EQ1. inversion EQ2. subst e0 es0 t0 v0 V'. clear EQ1 EQ2.
 
-  iModIntro. iExists v,e,eV. iFrame "∗#%". iPureIntro. split.
+  iModIntro. iExists v,γs,E,omo,mo,e,eV. iFrame "∗#%". iPureIntro. split.
   - rewrite last_lookup -omo_write_op_length /omo_write_op list_lookup_fmap He. done.
   - rewrite eVEV. done.
+Qed.
+
+Lemma append_only_loc_to_na Ec l γe γs q E omo mo uf ty :
+  ↑histN ⊆ Ec →
+  ⎡ hist_inv ⎤ -∗ OmoAuth γe γs q E omo mo _ -∗ append_only_loc l γe uf ty ={Ec}=∗
+  ∃ v e eV, l ↦ v ∗ OmoAuth γe γs (q + 1/2)%Qp E omo mo _ ∗ OmoEinfo γe e eV ∗
+    ⌜ last (omo_write_op omo) = Some e ∧ (loc_event_msg eV.(type)).1 = v ⌝.
+Proof.
+  iIntros "%INCL #HInv M● omo↦".
+  iMod (append_only_loc_to_na_without_OmoAuth with "HInv omo↦") as "H"; [done|].
+  iDestruct "H" as (???????) "(l↦ & M●' & H)".
+  iDestruct (OmoAuth_agree with "M● M●'") as %(<- & <- & <- & <-).
+  iCombine "M● M●'" as "M●".
+
+  iModIntro. repeat iExists _. iFrame "l↦ M● H".
 Qed.
 
 Lemma append_only_loc_own_loc_prim l γe uf ty :
   append_only_loc l γe uf ty ⊢ ∃ C : cell, l p↦{1} C.
 Proof.
   iIntros "omo↦". rewrite append_only_loc_eq.
-  iDestruct "omo↦" as (??????????) "(%& %Hγx & #Hγx & M●' & ES● & ML● & l↦ & #ML✓ & (%ML_t_valid & %ζ_comp & %ζ_ML_valid & %ζ_uf_valid & %Hty))".
+  iDestruct "omo↦" as (??????????) "(%& %Hγx & #Hγx & M●' & ES● & ML● & l↦ & #ML✓ &
+    (%ML_t_valid & %ζ_comp & %ζ_ML_valid & %ζ_uf_valid & %Hty))".
   rewrite AtomicPtsTo_own_loc_prim. done.
 Qed.
 

@@ -35,7 +35,7 @@ Lemma SWConnect_cbends_le ζ (tx t t': time) m m'
   SWConnect ζ tx → (tx ≤ t)%positive → (tx ≤ t')%positive → ζ !! t = Some m →
   cbends ζ !! t' = Some m' → (t ≤ t')%positive.
 Proof.
-  move => SC Letx Letx' Eqt /map_filter_lookup_Some [Eqt' /= NADJ].
+  move => SC Letx Letx' Eqt /map_lookup_filter_Some [Eqt' /= NADJ].
   case (decide (t ≤ t')%positive) => [//|/Pos.lt_nle NLe]. exfalso.
   apply (SC t); [by eexists|done|].
   exists (t' + 1)%positive. repeat split.
@@ -272,7 +272,7 @@ Section Properties.
     gps_own γ χ ==∗ gps_own γ (<[t := s]> χ).
   Proof.
     rewrite -embed_bupd.
-    by apply embed_mono, own_update, auth_update, to_agreeM_local_update_insert.
+    by apply bi.entails_wand, embed_mono, own_update, auth_update, to_agreeM_local_update_insert.
   Qed.
   Lemma gps_own_insert γ χ t s (FRESH: χ !! t = None) :
     gps_own γ χ ==∗ gps_own γ (<[t := s]> χ) ∗ gps_snap γ ({[ t := s ]}).
@@ -333,7 +333,7 @@ Section Properties.
   Qed.
 
   Lemma gps_inv_own_loc_prim IW γ bs :
-    gps_inv IP IW l γ bs -∗ ∃ C, l p↦ C.
+    gps_inv IP IW l γ bs ⊢ ∃ C, l p↦ C.
   Proof.
     iDestruct 1 as (μ ?????) "(? & SW & ?)".
     by iApply (AtomicPtsToX_own_loc_prim with "SW").
@@ -345,13 +345,13 @@ Section Properties.
   Proof. rewrite GPS_Reader_eq. apply PrtSync_PrtSeen. Qed.
 
   Lemma GPS_Reader_from_seen_singleton γs γl t s v V :
-    gps_snap γs {[t := s]} -∗ l sn⊒{γl} {[t := (v, V)]} -∗
+    gps_snap γs {[t := s]} ⊢ l sn⊒{γl} {[t := (v, V)]} -∗
     GPS_Reader l t s v (encode (γs, γl)).
   Proof.
     rewrite GPS_Reader_eq. iIntros "S R". iExists γs, γl, _. by iFrame "S R".
   Qed.
   Lemma GPS_Reader_from_sync_singleton γs γl t s v V :
-    gps_snap γs {[t := s]} -∗ l sy⊒{γl} {[t := (v, V)]} -∗
+    gps_snap γs {[t := s]} ⊢ l sy⊒{γl} {[t := (v, V)]} -∗
     GPS_Reader l t s v (encode (γs, γl)).
   Proof.
     rewrite AtomicSync_AtomicSeen. apply GPS_Reader_from_seen_singleton.
@@ -405,7 +405,7 @@ Section Properties.
     destruct ((cbends ζ) !! t') as [mm'|] eqn: Eqmm'.
     - iFrame "rD".
       assert (mm' = (v,V')) as ->. (* TODO lemma *)
-      { move : Eqmm' => /map_filter_lookup_Some [Eq' _]. rewrite Eqt' in Eq'.
+      { move : Eqmm' => /map_lookup_filter_Some [Eq' _]. rewrite Eqt' in Eq'.
         by inversion Eq'. }
       rewrite bi.and_elim_r.
       rewrite /resBE /gps_res (big_sepM_delete _ _ _ _ Eqmm').
@@ -433,7 +433,7 @@ Section Properties.
     (EQ : ζ !! t = Some m) :
     cbends ζ !! t = Some m.
   Proof.
-    apply map_filter_lookup_Some. split; [done|]. rewrite /cell_adj.
+    apply map_lookup_filter_Some. split; [done|]. rewrite /cell_adj.
     move => t0 m0 Eq0 /= NEq0 ?. subst t0.
     apply (irreflexive_eq (R:=(⊏)) t t); [done|].
     eapply (strict_transitive_l _ (t+1)%positive).
@@ -457,6 +457,6 @@ Program Example intExample Σ : interpO Σ unitProtocol :=
   @fixpoint _ _ _
     (λ (F : interpO Σ unitProtocol) b l γ t s v, ∃ c, ⌜c = #1⌝ ∗ ▷ F b l γ t s v)%I _.
 Next Obligation.
-  repeat intro.
+  intros ???? H. repeat intro.
   apply bi.exist_ne => ? . apply bi.sep_ne; [done|]. f_contractive. apply H.
 Qed.

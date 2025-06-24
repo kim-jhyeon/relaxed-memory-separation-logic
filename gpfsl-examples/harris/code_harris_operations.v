@@ -1,0 +1,85 @@
+From gpfsl.lang Require Export notation.
+From gpfsl.logic Require Import repeat_loop new_delete atomic_exchange.
+
+Notation null := (None &ₜ 0) (only parsing).
+
+(* Node info *)
+Notation nodeSize := 2 (only parsing).
+Notation next := 0 (only parsing). (* tagged pointer to the next node *)
+Notation key := 1 (only parsing). (* key value *)
+
+(* Cursor info *)
+Notation cursorSize := 2 (only parsing).
+Notation prev := 0 (only parsing).
+Notation curr := 1 (only parsing).
+
+Section harris_operations.
+
+(** For simplicity of the proof, we always have two sentinel nodes:
+    one for minimal node and the other for maximal node.
+    User must call `lookup`, `insert`, `delete` for `key` strictly between `m` and `M`. *)
+Definition harris_new : val :=
+  λ: ["m"; "M"],
+    let: "head" := new [ #nodeSize] in
+    let: "tail" := new [ #nodeSize] in
+    "head" +ₗ #next <- "tail";;
+    "tail" +ₗ #next <- #null;;
+    "head" +ₗ #key <- "m";;
+    "tail" +ₗ #key <- "M";;
+    "head".
+
+Definition harris_lookup (harris_find : val) : val :=
+  λ: ["list"; "key"],
+    let: "cursor" := new [ #cursorSize] in
+    "cursor" +ₗ #prev <- "list";;
+    "cursor" +ₗ #curr <- !ᵃᶜ("list" +ₗ #next);;
+    let: "result" := harris_find ["cursor"; "key"] in
+    new_delete.delete [ #cursorSize; "cursor"];;
+    "result".
+
+Definition harris_insert (harris_find : val) : val :=
+  rec: "loop" ["list"; "key"] :=
+    let: "cursor" := new [ #cursorSize] in
+    "cursor" +ₗ #prev <- "list";;
+    "cursor" +ₗ #curr <- !ᵃᶜ("list" +ₗ #next);;
+    let: "result" := harris_find ["cursor"; "key"] in
+    let: "prev" := !("cursor" +ₗ #prev) in
+    let: "curr" := !("cursor" +ₗ #curr) in
+    new_delete.delete [ #cursorSize; "cursor"];;
+    if: "result"
+    then #false (* `key` already exists in the harris list, thus insertion fail *)
+    else
+      let: "node" := new [ #nodeSize] in
+      "node" +ₗ #next <- "curr";;
+      "node" +ₗ #key <- "key";;
+      if: casʳᵃ("prev", "curr", "node")
+      then #true
+      else
+        new_delete.delete [ #nodeSize; "node"];;
+        "loop" ["list"; "key"].
+
+Definition harris_delete (harris_find : val) : val :=
+  rec: "loop" ["list"; "key"] :=
+    let: "cursor" := new [ #cursorSize] in
+    "cursor" +ₗ #prev <- "list";;
+    "cursor" +ₗ #curr <- !ᵃᶜ("list" +ₗ #next);;
+    let: "result" := harris_find ["cursor"; "key"] in
+    let: "prev" := !("cursor" +ₗ #prev) in
+    let: "curr" := !("cursor" +ₗ #curr) in
+    new_delete.delete [ #cursorSize; "cursor"];;
+    if: "result"
+    then
+      (* Found `key` from the list. *)
+      let: "next" := !ʳˡˣ("curr" +ₗ #next) in
+      if: (tag "next") = #0
+      then
+        if: casʳᵃ("curr" +ₗ #next, "next", ("next" `tag` #1)) (* Try logical deletion *)
+        then
+          casʳᵉˡ("prev" +ₗ #next, "curr", "next");; (* Physical deletion *)
+          #true
+        else "loop" ["list"; "key"]
+      else (* `curr` is already logically deleted. Try again *)
+        "loop" ["list"; "key"]
+    else #false. (* couldn't find `key` from the list. *)
+
+End harris_operations.

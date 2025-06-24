@@ -260,8 +260,7 @@ Proof.
   iSplitL; last first. { by iApply (monPred_in_mono with "sV'"). }
   iDestruct (view_at_elim with "sV' AWL") as "AWL".
   iExists rsa, rns, ws. iFrame (GH) "∗".
-  iDestruct (seen_time_AllocLocal_singleton with "st") as "$"; [by inversion Eqv'|].
-  eauto.
+  iDestruct (seen_time_AllocLocal_singleton with "st") as "$". by inversion Eqv'.
 Qed.
 
 End ops_rules.

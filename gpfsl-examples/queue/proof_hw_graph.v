@@ -858,7 +858,7 @@ Proof.
     rewrite singleton_op. f_equiv. }
   split; last first. { rewrite /= !left_id right_id. by apply auth_auth_valid. }
   split.
-  { rewrite /= -!pair_op !left_id !right_id /=. split; [done|].
+  { rewrite /= -!pair_op /= left_id !right_id /=. split; [done|].
     apply mono_nat_auth_valid. }
   rewrite /= !left_id. apply auth_both_valid_discrete. clear. subst slots.
   move : 0%nat.
@@ -942,7 +942,7 @@ Proof.
   iIntros "SP". iExists v. iApply (own_mono with "SP").
   apply prod_included; split; [|done].
   apply prod_included; split; [done|].
-  apply auth_frag_mono, (singleton_mono (A:=per_slotUR)).
+  apply auth_frag_mono, (singleton_included_mono (A:=per_slotUR)).
   do 2 (apply prod_included; split; [|done]).
   apply prod_included. split; [done|by apply ucmra_unit_least].
 Qed.
@@ -965,7 +965,7 @@ Qed.
 
 Lemma slots_master_slot_name_agree_L γ L T i γi :
   let slots : gmap _ _ := map_seq 0 L in
-  slots_master γ slots T -∗ slot_name γ i γi -∗
+  slots_master γ slots T ⊢ slot_name γ i γi -∗
   ⌜ fst <$> L !! i = Some γi ⌝.
 Proof.
   iIntros (slots) "SLM Gγ".
@@ -976,7 +976,7 @@ Qed.
 
 Lemma slots_master_get_pending {γq slots T i γ} v M :
   slots !! i = Some (γ, SlotUnused) →
-  slots_master γq slots T -∗ slot_reserve_tok γq i ==∗
+  slots_master γq slots T ⊢ slot_reserve_tok γq i ==∗
   slots_master γq (<[i:=(γ, SlotPending v M)]>slots) T ∗ slot_pending_tok γq i v M.
 Proof.
   iIntros (Eqi) "OM Tok". iCombine "OM Tok" as "Tok".
@@ -994,7 +994,7 @@ Qed.
 Lemma slots_master_get_pending_L {γq L T i γ} v M :
   L !! i = Some (γ, SlotUnused) →
   let slots := map_seq 0 L in
-  slots_master γq slots T -∗ slot_reserve_tok γq i ==∗
+  slots_master γq slots T ⊢ slot_reserve_tok γq i ==∗
   let slots' := map_seq 0 (<[i:=(γ, SlotPending v M)]>L) in
   slots_master γq slots' T ∗ slot_pending_tok γq i v M.
 Proof.
@@ -1069,7 +1069,7 @@ Qed.
 Lemma slots_master_set_enqueued {γq slots T i γ v M} e V :
   slots !! i = Some (γ, SlotPending v M) →
   T !! e = None →
-  slots_master γq slots T -∗
+  slots_master γq slots T ⊢
   slot_pending_tok γq i v M ==∗
   slots_master γq (<[i := (γ, SlotEnqueued (v,M,(V,e)))]>slots) (<[e := i]>T) ∗
   slot_enqueued γq i v M V e.
@@ -1091,7 +1091,7 @@ Lemma slots_master_set_enqueued_L {γq L T i γ v M} e V :
   L !! i = Some (γ, SlotPending v M) →
   T !! e = None →
   let slots := map_seq 0 L in
-  slots_master γq slots T -∗
+  slots_master γq slots T ⊢
   slot_pending_tok γq i v M ==∗
   let slots' := map_seq 0 (<[i:=(γ, SlotEnqueued (v,M,(V,e)))]>L) in
   slots_master γq slots' (<[e := i]>T) ∗ slot_enqueued γq i v M V e.
@@ -1166,7 +1166,7 @@ Qed.
 
 Lemma slots_master_slot_enqueued_agree_L γ L T i v M V e :
   let slots := map_seq 0 L in
-  slots_master γ slots T -∗ slot_enqueued γ i v M V e -∗
+  slots_master γ slots T ⊢ slot_enqueued γ i v M V e -∗
   ⌜ T !! e = Some i ∧
     (snd <$> L !! i = Some (SlotEnqueued (v,M,(V,e)))
     ∨ ∃ Vd,  snd <$> L !! i = Some (SlotDequeued (v,M,(V,e)) Vd)) ⌝.
@@ -1181,7 +1181,7 @@ Qed.
 
 Lemma slots_master_slot_enqueued_agree_L_get_enqInfo γ L T i v M V e :
   let slots := map_seq 0 L in
-  slots_master γ slots T -∗ slot_enqueued γ i v M V e -∗
+  slots_master γ slots T ⊢ slot_enqueued γ i v M V e -∗
   ⌜ T !! e = Some i ∧ get_enqInfo_L L i = Some (v,M,(V,e)) ⌝.
 Proof.
   iIntros (slots) "SM SE".
@@ -1224,7 +1224,7 @@ Qed.
 Lemma slots_master_set_dequeued {γq slots T i γ v M Ve e} Vd :
   slots !! i = Some (γ, SlotEnqueued (v,M,(Ve,e))) →
   T !! e = Some i →
-  slots_master γq slots T ==∗
+  slots_master γq slots T ⊢ |==>
   slots_master γq (<[i := (γ, SlotDequeued (v,M,(Ve,e)) Vd)]>slots) T ∗
   slot_dequeued γq i v M Ve e Vd.
 Proof.
@@ -1245,7 +1245,7 @@ Lemma slots_master_set_dequeued_L {γq L T i γ v M Ve e} Vd :
   L !! i = Some (γ, SlotEnqueued (v,M,(Ve,e))) →
   T !! e = Some i →
   let slots : gmap _ _ := map_seq 0 L in
-  slots_master γq slots T ==∗
+  slots_master γq slots T ⊢ |==>
   let slots' := map_seq 0 (<[i:=(γ, SlotDequeued (v,M,(Ve,e)) Vd)]>L) in
   slots_master γq slots' T ∗
   slot_dequeued γq i v M Ve e Vd.
@@ -1294,7 +1294,7 @@ Proof.
   iIntros "SD". rewrite /slot_dequeued /slot_enqueued.
   iApply (own_mono with "SD").
   apply pair_included; split; [|done]. apply pair_included; split; [done|].
-  apply auth_frag_mono, singleton_included. right. simpl.
+  apply auth_frag_mono, singleton_included. apply Some_included. right. simpl.
   apply pair_included; split; [|done]. apply pair_included; split; [done|].
   apply option_included. by left.
 Qed.
@@ -1350,7 +1350,7 @@ Proof.
 Qed.
 
 Lemma SeenEnqueueds_union {γ bf n E T} M1 M2 :
-  SeenEnqueueds γ bf n E T M1 -∗ SeenEnqueueds γ bf n E T M2 -∗
+  SeenEnqueueds γ bf n E T M1 ⊢ SeenEnqueueds γ bf n E T M2 -∗
   SeenEnqueueds γ bf n E T (M1 ∪ M2).
 Proof.
   iIntros "[%Sub1 SE1] [%Sub2 SE2]".
@@ -1459,12 +1459,12 @@ Lemma own_slots_get_pending γq E q L T i γ v M :
   enq_map_enqueued T E →
   L !! i = Some (γ, SlotUnused) →
   let slots := (map_seq 0 L) in
-  slots_master γq slots T -∗
+  slots_master γq slots T ⊢
   own_slots γq E T q (map_seq 0 L) ==∗
   let slots' := map_seq 0 (<[i := (γ, SlotPending v M)]>L) in
   slots_master γq slots' T ∗ own_slots γq E T q slots' ∗ slot_pending_tok γq i v M.
 Proof.
-  iIntros (EM Eqi) "OM Os".
+  iIntros (EM Eqi slots) "OM Os".
   iDestruct (own_slots_access Eqi with "Os") as "[O Os]".
   iDestruct "O" as (t0 LVs0 t1 LVs1) "(AT & F & Tok)".
   iMod (slots_master_get_pending_L v M Eqi with "OM Tok") as "[$ $]".
@@ -2426,7 +2426,7 @@ Proof.
       - destruct (toSlotHist_insert_0 Vw3 Eqvi2 FRti2 Fti) as
           (LVs0' & LVs1' & t1' & EqLVs & Let1' & EqSH).
         { clear -Eqγi HENQ2 CON3.
-          destruct si as [| |[[vi Mi][Vi]]|[[vi Mi][Vi]]]; [done..| |].
+          destruct si as [| |[[vi Mi][Vi e]]|[[vi Mi][Vi e]]]; [done..| |].
           - destruct (HENQ2 e vi Vi) as [(ev & EqeV & Eqev & _) _].
             { exists idx, Mi. apply get_enqInfo_L_enqueued. by rewrite Eqγi. }
             apply (bsq_cons_enq_non_zero _ CON3 _ _ _ EqeV Eqev).

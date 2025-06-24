@@ -203,11 +203,11 @@ Section RawRules.
         * by apply SWConnect_singleton. }
     iIntros "!>". rewrite -Eqχ. iFrame "oS". destruct bs.
     - iSplitR "W".
-      + iExists μ, γs, γl, ζ, t. iSplit; [done|]. iNext. by iFrame.
+      + iExists μ, ζ, t. iNext. by iFrame.
       + iExists _. by iFrame.
     - iDestruct (AtomicPtsToX_SW_to_CON_2 with "Pts W") as "[Pts SY]".
       iSplitR "SY".
-      + iExists μ, γs, γl, ζ, t. iSplit; [done|].
+      + iExists μ, ζ, t.
         iNext. iFrame. iPureIntro. do 2 (split; [done|]).
         by move => ? [?/lookup_singleton_Some [->]].
       + iExists _. by iFrame.

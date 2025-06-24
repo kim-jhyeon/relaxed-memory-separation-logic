@@ -6,7 +6,7 @@ From iris.proofmode Require Import tactics.
 From iris.base_logic.lib Require Import ghost_var ghost_map.
 
 From gpfsl.base_logic Require Import meta_data.
-From gpfsl.examples.algebra Require Import mono_list_list saved_vprop.
+From gpfsl.examples.logic Require Import saved_vprop.
 From gpfsl.logic Require Import logatom atomics invariants.
 
 From gpfsl.logic Require Import repeat_loop new_delete.
@@ -17,13 +17,16 @@ From gpfsl.examples.exchanger Require Import spec_composition code_split.
 
 Require Import iris.prelude.options.
 
+Local Instance frame_exist_instantiate_disabled :
+  FrameInstantiateExistDisabled := {}.
+
 Class elimG Σ := ElimG {
-  elim_omoGeneralG :> omoGeneralG Σ;
-  elim_stackG :> omoSpecificG Σ sevent_hist stack_state;
-  elim_exG :> omoSpecificG Σ xchg_event xchg_state;
-  elim_helpingG :> ghost_mapG Σ event_id (gname * view);
-  elim_uniqTokG :> uniqTokG Σ;
-  elim_savedvPropG :> savedvPropG Σ;
+  #[local] elim_omoGeneralG :: omoGeneralG Σ;
+  #[local] elim_stackG :: omoSpecificG Σ sevent_hist stack_state;
+  #[local] elim_exG :: omoSpecificG Σ xchg_event xchg_state;
+  #[local] elim_helpingG :: ghost_mapG Σ event_id (gname * view);
+  #[local] elim_uniqTokG :: uniqTokG Σ;
+  #[local] elim_savedvPropG :: savedvPropG Σ;
 }.
 
 Definition elimΣ : gFunctors := #[omoGeneralΣ; omoSpecificΣ sevent_hist stack_state; omoSpecificΣ xchg_event xchg_state; ghost_mapΣ event_id (gname * view); uniqTokΣ; savedvPropΣ].

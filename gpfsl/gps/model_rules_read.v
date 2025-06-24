@@ -311,7 +311,7 @@ Section Read.
         with "[VS rB rE]" as ">(#sVb & W & R)".
       { destruct ((cbends ζ) !! t') as [mm'|] eqn: Eqmm'.
         - assert (mm' = (v',V')) as ->.
-          { move : Eqmm' => /map_filter_lookup_Some. rewrite Eqt''.
+          { move : Eqmm' => /map_lookup_filter_Some. rewrite Eqt''.
             move => [[<- //]]. }
           rewrite /resBE /gps_res (big_sepM_lookup _ _ _ _ Eqmm').
           iDestruct (view_at_elim with "sV' rB") as "rB".

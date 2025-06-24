@@ -90,7 +90,7 @@ Definition SeenEvent E eid eV : vProp :=
 
 (* Properties *)
 Lemma SeenLogview_union E M1 M2 :
-  SeenLogview E M1 -∗ SeenLogview E M2 -∗ SeenLogview E (M1 ∪ M2).
+  SeenLogview E M1 ⊢ SeenLogview E M2 -∗ SeenLogview E (M1 ∪ M2).
 Proof.
   constructor => ?. iIntros "P1" (V ->). iDestruct "P1" as %P1. iPureIntro.
   by apply seen_logview_union.
@@ -160,7 +160,7 @@ Lemma SeenLogview_empty E : ⊢ SeenLogview E ∅.
 Proof. rewrite SeenLogview_unfold. by iIntros (??). Qed.
 
 Lemma SeenEvent_mono E E' eid eV :
-  E ⊑ E' → SeenEvent E eid eV -∗ SeenEvent E' eid eV.
+  E ⊑ E' → SeenEvent E eid eV ⊢ SeenEvent E' eid eV.
 Proof.
   iIntros (Sub) "(% & At & $)". erewrite SeenLogview_map_mono; eauto. iFrame.
   iPureIntro. by eapply prefix_lookup_Some.
@@ -176,7 +176,7 @@ Lemma SyncLogview_SeenLogview E M :
 Proof. constructor => ?. iPureIntro. by apply sync_logview_seen_logview. Qed.
 
 Lemma SyncLogview_union E M1 M2 :
-  SyncLogview E M1 -∗ SyncLogview E M2 -∗ SyncLogview E (M1 ∪ M2).
+  SyncLogview E M1 ⊢ SyncLogview E M2 -∗ SyncLogview E (M1 ∪ M2).
 Proof.
   constructor => ?. iIntros "P1" (V ->). iDestruct "P1" as %P1. iPureIntro.
   by apply sync_logview_union.
@@ -211,7 +211,7 @@ Lemma SyncLogview_empty E : ⊢ SyncLogview E ∅.
 Proof. rewrite SyncLogview_unfold. by iIntros (??). Qed.
 
 Lemma SyncEvent_mono E E' eid eV :
-  E ⊑ E' → SyncEvent E eid eV -∗ SyncEvent E' eid eV.
+  E ⊑ E' → SyncEvent E eid eV ⊢ SyncEvent E' eid eV.
 Proof.
   iIntros (Sub) "(% & At & $)". erewrite SyncLogview_map_mono; eauto. iFrame.
   iPureIntro. by eapply prefix_lookup_Some.

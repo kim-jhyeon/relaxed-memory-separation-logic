@@ -123,7 +123,7 @@ Section lat_auth.
     own γ (● (to_latT V)) ==∗ own γ (● (to_latT V')) ∗ own γ (◯ (to_latT V')).
   Proof.
     rewrite -own_op.
-    by apply own_update, auth_update_alloc, latT_local_unit_update.
+    by apply bi.entails_wand, own_update, auth_update_alloc, latT_local_unit_update.
   Qed.
 
   Lemma own_lat_auth_update_fork γ (V: LAT):

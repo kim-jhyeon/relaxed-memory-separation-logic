@@ -116,12 +116,12 @@ Program Definition graph_insert_edge
           ({[(e1, length G.(Es))]} ∪ G.(com))
           ({[(e1, length G.(Es))]} ∪ G.(so)) _ _.
 Next Obligation.
-  intros. apply bool_decide_unpack in Le1.
+  intros e1 eV2 G Le1. apply bool_decide_unpack in Le1.
   eapply bool_decide_pack;
     intros ? [->%elem_of_singleton|[]%gcons_com_included]%elem_of_union;
     rewrite app_length /=; lia. Qed.
 Next Obligation.
-  intros. apply bool_decide_unpack in Le1.
+  intros e1 eV2 G Le1. apply bool_decide_unpack in Le1.
   eapply bool_decide_pack;
     intros ? [->%elem_of_singleton|[]%gcons_so_included]%elem_of_union;
     rewrite app_length /=; lia. Qed.

@@ -60,7 +60,7 @@ Definition history_snap γg E M : vProp :=
 (* Updates *)
 Lemma ghost_history_update γ E E' (Le: E ⊑ E') :
   history_gmaster γ 1 E ==∗ history_gmaster γ 1 E'.
-Proof. by apply own_update, mono_list_update. Qed.
+Proof. by apply bi.entails_wand, own_update, mono_list_update. Qed.
 
 Lemma ghost_history_master_snap γ f E :
   history_gmaster γ f E ⊢ history_gsnap γ E.
@@ -68,7 +68,7 @@ Proof. apply own_mono, mono_list_included. Qed.
 
 Lemma ghost_history_snap_sub γ E G' :
   E ⊑ G' →
-  history_gsnap γ G' -∗ history_gsnap γ E.
+  history_gsnap γ G' ⊢ history_gsnap γ E.
 Proof. intros Le. apply own_mono, mono_list_lb_mono, Le. Qed.
 
 (* Alloc *)
@@ -144,7 +144,7 @@ Proof.
 Qed.
 
 Lemma history_master_snap_included' γg f E E' M V V' :
-  @{V} history_master γg f E -∗ @{V'} history_snap γg E' M -∗
+  @{V} history_master γg f E ⊢ @{V'} history_snap γg E' M -∗
   ⌜ E' ⊑ E ⌝.
 Proof.
   iIntros "[E _] [Es _]". rewrite !view_at_objective_iff.
@@ -152,10 +152,10 @@ Proof.
 Qed.
 
 Lemma history_master_snap_included γg q E E' M :
-  history_master γg q E -∗ history_snap γg E' M -∗ ⌜ E' ⊑ E ⌝.
+  history_master γg q E ⊢ history_snap γg E' M -∗ ⌜ E' ⊑ E ⌝.
 Proof. by apply view_at_wand_lr, history_master_snap_included'. Qed.
 Lemma history_master_snap_included_2 γg q E E' M V' :
-  history_master γg q E -∗ @{V'} history_snap γg E' M -∗ ⌜ E' ⊑ E ⌝.
+  history_master γg q E ⊢ @{V'} history_snap γg E' M -∗ ⌜ E' ⊑ E ⌝.
 Proof. by apply view_at_wand_l, history_master_snap_included'. Qed.
 
 Lemma history_snap_mono γg E M E' M'
@@ -189,7 +189,7 @@ Qed.
 
 Lemma history_snap_lookup γg E M e dV :
   ge_view <$> E !! e = Some dV → e ∈ M →
-  history_snap γg E M -∗ ⊒(dV.(dv_comm)).
+  history_snap γg E M ⊢ ⊒(dV.(dv_comm)).
 Proof.
   intros Eqe Inm. constructor => V'' /=.
   iIntros "[_ %InM']". iPureIntro.

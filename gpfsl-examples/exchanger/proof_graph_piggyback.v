@@ -555,7 +555,7 @@ Proof.
     + rewrite EqEs'. inversion Eq. subst i j. split; [clear -Eqe12; naive_solver|].
       do 2 eexists. exists (if b then v2 else v1), (if b then v1 else v2).
       split; [by rewrite Eqemx lookup_app_1_eq|].
-      split; [by rewrite lookup_app_1_ne; [rewrite Eqemx lookup_app_1_eq|by rewrite -Eqemx]|].
+      split; [by rewrite lookup_app_1_ne; [rewrite lookup_app_1_eq|by rewrite -Eqemx]|].
       destruct b; done.
     + split; [done|]. exists eVi, eVj, ve1, ve2.
       split; last split; [..|done]; by apply lookup_app_l_Some.
@@ -624,7 +624,7 @@ Lemma LTM_update γ T T' (SUB: T ⊆ T'):
   LTM_master γ T ==∗ LTM_master γ T' ∗ LTM_snap γ T'.
 Proof.
   rewrite -own_op.
-  by apply own_update, auth_update_alloc, to_agreeM_local_update.
+  by apply bi.entails_wand, own_update, auth_update_alloc, to_agreeM_local_update.
 Qed.
 Lemma LTM_snap_sub γ T T' (Le: T ⊆ T') : LTM_snap γ T' ⊢ LTM_snap γ T.
 Proof.
@@ -673,7 +673,7 @@ Qed.
 
 (** * Accessors *)
 Lemma ExchangerBaseInv_unfold_snap EI N γg γt γx x G T0 :
-  ExchangerBaseInv EI N γt γx γg x G -∗
+  ExchangerBaseInv EI N γt γx γg x G ⊢
   LTM_snapv γt T0 -∗
   ∃ LVs os T, ExchangerBaseInv_no_exist EI N γg x G γt γx LVs os T ∗ ⌜ T0 ⊆ T ⌝.
 Proof.
@@ -1773,7 +1773,7 @@ Proof.
         apply lookup_singleton_Some in Subζm'' as []. simplify_eq.
         by inversion NEqvm'.
       - simpl. by iDestruct (UTok_unique with "Tok OR") as %?.
-      - iPureIntro. exists l. split; [done|]. subst ζm.
+      - iPureIntro. eexists. split; [done|]. subst ζm.
         move : Subζm''. rewrite lookup_insert_Some lookup_singleton_Some.
         intros [[]|(_&_&?)]; simplify_eq; [done|]. by inversion NEqvm'.
       - simpl. by iDestruct (UTok_unique with "Tok OR") as %?. }

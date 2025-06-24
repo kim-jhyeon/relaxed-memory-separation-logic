@@ -9,7 +9,8 @@ From gpfsl.logic Require Import logatom atomics invariants.
 
 From gpfsl.logic Require Import repeat_loop new_delete.
 From gpfsl.examples Require Import uniq_token map_seq loc_helper.
-From gpfsl.examples.algebra Require Import set mono_list.
+From gpfsl.examples.algebra Require Import set.
+From gpfsl.examples.logic Require Import mono_list.
 From gpfsl.examples.folly Require Import spec_turnSequencer_composition spec_singleElementQueue_composition spec_mpmcqueue_history.
 From gpfsl.examples.folly Require Import code_singleElementQueue code_mpmcqueue.
 From gpfsl.examples.omo Require Import omo omo_preds append_only_loc.
@@ -22,14 +23,14 @@ Inductive helping_state := Pending | Accepted | Acked.
 Local Instance helping_state_inhabited : Inhabited helping_state := populate Pending.
 
 Class mpmcqueueG Σ := MpmcQueueG {
-  mpmc_omoGeneralG :> omoGeneralG Σ;
-  mpmc_omoG :> omoSpecificG Σ qevent queue_state;
-  mpmc_seqG :> omoSpecificG Σ seq_event seq_state;
-  mpmc_aolocG :> appendOnlyLocG Σ;
-  mpmc_nodes_monoG :> mono_listG (event_id * Z * view * eView) Σ;
-  mpmc_helping_monoG :> mono_listG gname Σ;
-  mpmc_helping_stateG :> ghost_varG Σ helping_state;
-  mpmc_uniqTokG :> uniqTokG Σ;
+  #[local] mpmc_omoGeneralG :: omoGeneralG Σ;
+  #[local] mpmc_omoG :: omoSpecificG Σ qevent queue_state;
+  #[local] mpmc_seqG :: omoSpecificG Σ seq_event seq_state;
+  #[local] mpmc_aolocG :: appendOnlyLocG Σ;
+  #[local] mpmc_nodes_monoG :: mono_listG (event_id * Z * view * eView) Σ;
+  #[local] mpmc_helping_monoG :: mono_listG gname Σ;
+  #[local] mpmc_helping_stateG :: ghost_varG Σ helping_state;
+  #[local] mpmc_uniqTokG :: uniqTokG Σ;
 }.
 
 Definition mpmcqueueΣ : gFunctors := #[omoGeneralΣ; omoSpecificΣ qevent queue_state; omoSpecificΣ seq_event seq_state; appendOnlyLocΣ; mono_listΣ (event_id * Z * view * eView); mono_listΣ gname; ghost_varΣ helping_state; uniqTokΣ].
@@ -72,7 +73,7 @@ Definition ticket_info q aols (idx cnt : nat) : vProp :=
         ⌜ (loc_event_msg eVl.(type)).1 = #i ⌝.
 
 Definition field_info_inner qp q seqs sz : vProp :=
-  (q >> 2) ↦{qp} #sz ∗ [∗ list] idx↦x ∈ seqs, (q >> (idx + 3)) ↦{qp} #(LitLoc x.2).
+  (q >> 2) ↦{qp} #sz ∗ [∗ list] idx↦x ∈ seqs, (q >> (idx + 3)) ↦{qp} #(LitLoc $ loc_to_tagged_loc x.2).
 
 Definition field_info γg q seqs sz : vProp :=
   ∃ (eV0 : omo_event qevent) qp,
@@ -372,8 +373,8 @@ Lemma field_info_dup γg q seqs sz :
   field_info γg q seqs sz -∗ field_info γg q seqs sz ∗ field_info γg q seqs sz.
 Proof.
   iDestruct 1 as (??) "[#e0✓eV0 ([q↦ q↦'] & BIG)]".
-  iAssert (@{eV0.(sync)} (([∗ list] idx↦x ∈ seqs, (q >> (idx + 3)) ↦{qp/2} #(LitLoc x.2)) ∗
-    ([∗ list] idx↦x ∈ seqs, (q >> (idx + 3)) ↦{qp/2} #(LitLoc x.2))))%I with "[BIG]" as "[BIG BIG']".
+  iAssert (@{eV0.(sync)} (([∗ list] idx↦x ∈ seqs, (q >> (idx + 3)) ↦{qp/2} #(LitLoc $ loc_to_tagged_loc x.2)) ∗
+    ([∗ list] idx↦x ∈ seqs, (q >> (idx + 3)) ↦{qp/2} #(LitLoc $ loc_to_tagged_loc x.2))))%I with "[BIG]" as "[BIG BIG']".
   { iApply (view_at_mono with "BIG"); [done|]. iIntros "BIG". rewrite -big_sepL_sep. iApply (big_sepL_impl with "BIG").
     iIntros "%idx %x %Lookup !> [q↦ q↦']". iFrame "q↦ q↦'". }
   iSplitL "q↦ BIG"; iExists _,_; iFrame "∗#%".

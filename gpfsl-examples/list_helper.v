@@ -238,21 +238,20 @@ Proof. rewrite Forall_app Forall_singleton. naive_solver. Qed.
 Lemma Forall_inv_rev P l :
   Forall P l → l = [] ∨ (∃ x l', l = l' ++ [x] ∧ P x ∧ Forall P l').
 Proof.
-  intro. apply Forall_reverse in H.
-  inversion H; [left|right].
-  { rewrite -reverse_nil in H1. apply eq_sym, (inj reverse) in H1.  done. }
-  exists x, (reverse l0).
+  intros FA%Forall_reverse. inversion FA as [RV|e l' HP FAs Eql]; [left|right].
+  { rewrite -reverse_nil in RV. by simplify_list_eq. }
+  exists e, (reverse l').
   rewrite -reverse_cons.
-  apply (f_equal reverse), eq_sym in H0.
-  rewrite reverse_involutive in H0.
-  split_and!; [done..|]. by apply Forall_reverse.
+  apply (f_equal reverse), eq_sym in Eql.
+  rewrite reverse_involutive in Eql. repeat split; [done..|].
+  by apply Forall_reverse.
 Qed.
 Lemma Forall2_snoc_inv Q x l y k :
   Forall2 Q (l ++ [x]) (k ++ [y]) → Q x y ∧ Forall2 Q l k.
 Proof.
-  intro. apply Forall2_reverse in H. rewrite !reverse_snoc in H.
+  intros FA%Forall2_reverse. rewrite !reverse_snoc in FA.
   rewrite -(reverse_involutive l) -(reverse_involutive k).
-  apply Forall2_cons_1 in H as [??].
+  apply Forall2_cons_1 in FA as [??].
   split; [done|]. by apply Forall2_reverse.
 Qed.
 Lemma Forall2_snoc_inv_l Q x l k :
@@ -319,18 +318,18 @@ Lemma list_filter_lookup_Some_inv P `{∀ x, Decision (P x)}
     (l : list A) (i : nat) (x : A) :
   filter P l !! i = Some x → ∃ j, l !! j = Some x ∧ P x.
 Proof.
-  revert i. induction l. { by rewrite filter_nil. }
+  revert i. induction l as [|a l IH]. { by rewrite filter_nil. }
   intros i. case Ei: i => [|i']; subst.
   - case (decide (P a)) as [?|?].
     + rewrite filter_cons_True; [|done]. intros. simplify_list_eq.
       by exists O.
-    + rewrite filter_cons_False; [|done]. move=> /IHl => [[j [? ?]]].
+    + rewrite filter_cons_False; [|done]. move=> /IH => [[j [? ?]]].
       by exists (S j).
   - case (decide (P a)) as [?|?].
     + rewrite filter_cons_True; [|done]. simplify_list_eq.
-      move=> /IHl => [[j [? ?]]]. by exists (S j).
+      move=> /IH => [[j [? ?]]]. by exists (S j).
     + rewrite filter_cons_False; [|done].
-      move=> /IHl => [[j [? ?]]]. by exists (S j).
+      move=> /IH => [[j [? ?]]]. by exists (S j).
 Qed.
 
 Lemma filter_seq_inv_snoc (P : nat → Prop) `{∀ (x : nat), Decision (P x)}
@@ -338,11 +337,11 @@ Lemma filter_seq_inv_snoc (P : nat → Prop) `{∀ (x : nat), Decision (P x)}
     (Eq : filter P (seq 0 n) = l ++ [m]) :
   l = filter P (seq 0 m).
 Proof.
-  revert m Eq. induction n; intros; [discriminate_list|].
+  revert m Eq. induction n as [|n IH]; intros m Eq; [discriminate_list|].
   rewrite seq_S filter_app filter_cons filter_nil /= in Eq.
   case (decide (P n)) as [?|?].
   { by apply app_inj_tail in Eq as [Eq ->]. }
-  rewrite app_nil_r in Eq. by apply IHn.
+  rewrite app_nil_r in Eq. by apply IH.
 Qed.
 
 Lemma take_filter_seq (P : nat → Prop) `{∀ (x : nat), Decision (P x)}
@@ -351,19 +350,18 @@ Lemma take_filter_seq (P : nat → Prop) `{∀ (x : nat), Decision (P x)}
   take i (filter P (seq 0 n)) = filter P (seq 0 x).
 Proof.
   assert (HP := Hx).
-  apply elem_of_list_lookup_2, elem_of_list_filter in HP as [_ HP].
-  apply elem_of_seq in HP.
-  assert (n = x + (n-x)) by lia.
-  rewrite H0 seq_app filter_app.
-  rewrite H0 seq_app filter_app in Hx.
-  assert (n-x = 1 + (n-x-1)) by lia.
-  rewrite H1 seq_app filter_app in Hx.
-  destruct (lt_eq_lt_dec (length (filter P (seq 0 x))) i); last first. {
+  apply elem_of_list_lookup_2, elem_of_list_filter in HP as [_ HP%elem_of_seq].
+  assert (Hn: n = x + (n-x)) by lia.
+  rewrite Hn seq_app filter_app.
+  rewrite Hn seq_app filter_app in Hx.
+  assert (Hn1 : n-x = 1 + (n-x-1)) by lia.
+  rewrite Hn1 seq_app filter_app in Hx.
+  destruct (lt_eq_lt_dec (length (filter P (seq 0 x))) i) as [Hlt|]; last first. {
     rewrite lookup_app_l in Hx; auto.
     apply elem_of_list_lookup_2, elem_of_list_filter in Hx as [_ Hx].
     apply elem_of_seq in Hx; lia.
   }
-  destruct s. {
+  destruct Hlt. {
     rewrite lookup_app_r in Hx; last lia.
     rewrite lookup_app_r in Hx; last first. {
       simpl.
@@ -460,7 +458,7 @@ Proof.
   have EqL: length L11 = length L21.
   { revert ND HL1 HL2. rewrite -Eq. by apply NoDup_lookup. }
   have Eq1: L11 = L21.
-  { rewrite -(take_app L11 ([a] ++ L12)) -(take_app L21 ([a] ++ L22)).
+  { rewrite -(take_app_length L11 ([a] ++ L12)) -(take_app_length L21 ([a] ++ L22)).
     by rewrite Eq EqL. }
   by simplify_list_eq.
 Qed.
@@ -619,10 +617,8 @@ Lemma alter_take_drop f l i (x: A) :
   alter f i l = take i l ++ [f x] ++ drop (S i) l.
 Proof.
   revert l.
-  induction i; intros.
-  - destruct l; inversion H. by list_simplifier.
-  - destruct l; inversion H. list_simplifier.
-    apply IHi in H. by rewrite H.
+  induction i as [|i IH]; intros [|] HL; simplify_list_eq; try done.
+  apply IH in HL. by rewrite HL.
 Qed.
 End alter.
 

@@ -208,8 +208,7 @@ Proof.
   iApply (AtomicSeen_write_vj _ _ _ _ _ q tx' with "[$SS $Pts SE $sV $HV]");
     [done..|].
   iIntros "!>" (t' V' V'') "(F & sV'' & SN' & SE & SY & Pts)".
-  iApply ("Post" $! t' V' V''). iFrame.
-  iExists tx'. iFrame "SE". iPureIntro.
+  iApply ("Post" $! t' V' V''). iFrame. iPureIntro.
   case (decide (tx' = t')) => [->|?].
   - rewrite lookup_insert. by eexists.
   - by rewrite lookup_insert_ne.

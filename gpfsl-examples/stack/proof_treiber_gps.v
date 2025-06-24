@@ -37,7 +37,7 @@ Definition Reachable'
   := (fun F l A =>
         match A with
         | nil     => ⌜l = 0⌝
-        | v :: A' => ∃ l', ⌜l = (LitLoc l')⌝ ∗
+        | v :: A' => ∃ (l' : loc), ⌜l = (LitLoc l')⌝ ∗
                       (* freeable resource is only needed for reclamation, which
                         is not done yet *)
                       ⎡ † l' … 2 ⎤ ∗
@@ -64,7 +64,7 @@ Definition ReachableD'
   := (fun F l A =>
         match A with
         | nil     => ⌜l = 0⌝
-        | v :: A' => ∃ l', ⌜l = (LitLoc l')⌝ ∗ ∃ q,
+        | v :: A' => ∃ (l' : loc), ⌜l = (LitLoc l')⌝ ∗ ∃ q,
                       (l' >> next) ↦{q} #v ∗ ▷ F v A'
         end)%I.
 
@@ -356,10 +356,7 @@ Proof.
       [solve_ndisj|done|done|by left|by left|by right|..].
   { iSplitL ""; last iSplitL ""; [..|iFrame].
     - iIntros "!> !>" (t0 [] v0 _). by iApply Head_is_comparable_loc.
-    - iIntros (t0 [] _). iSplitL ""; first iSplitL ""; [|iSplitL ""|..].
-      + iIntros "!>" (l' NEq) "Head". iIntros "!>".
-        iDestruct (Head_has_fraction_loc_later with "Head") as (q' v') "Hs".
-        iExists _. iIntros "!>". iExists _. iFrame.
+    - iIntros (t0 [] _). iSplitL ""; first iSplitL "".
       + rewrite -bi.later_sep. iIntros "!> Head !> !>".
         by iDestruct (Head_main_dup with "Head") as "[$ $]".
       + iIntros "(HP & Hn & Hd & H†) HH".
@@ -458,9 +455,7 @@ Proof.
     - iIntros "!> !>" (t0 [] v0 _). by iApply Head_is_comparable_loc.
     - rewrite /= -(bi.True_sep' (∀ _, _)%I).
       iApply (rel_sep_objectively with "[$rTrue]").
-      iIntros "!>" (t0 [] _). iSplit; first iSplitL ""; [|iSplitL ""|..].
-      + iIntros "!>" (l' NEq) "Head".
-        iApply (Head_has_fraction_loc_later with "Head").
+      iIntros "!>" (t0 [] _). iSplit; first iSplitL "".
       + rewrite -bi.later_sep. iIntros "!> Head !> !>".
         by iDestruct (Head_main_dup with "Head") as "[$ $]".
       + iIntros "Hs2 HH". iExists (). iSplitL ""; [done|].

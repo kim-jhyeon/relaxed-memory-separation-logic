@@ -127,7 +127,7 @@ Proof.
   { iNext. iExists ∅. iFrame. by rewrite /TradeResources big_sepL_nil. }
   iMod ("EL" $! _ (EI  γb γg P) N) as "EL".
   iIntros "!>". iApply ("Post" $! γg).
-  iSplitR "I2"; iFrame. iExists _; iFrame.
+  iSplitR "I2"; iFrame.
 Qed.
 
 Lemma exchanger_resource_spec_derived :

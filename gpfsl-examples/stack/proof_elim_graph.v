@@ -614,13 +614,13 @@ Qed.
 Proof. constructor; [done|apply _]. Qed.
 
 Lemma ge_list_auth_lb_get γ q T :
-  ge_list_auth γ q T -∗ ge_list_lb γ T.
+  ge_list_auth γ q T ⊢ ge_list_lb γ T.
 Proof. intros. by apply embed_mono, own_mono, mono_list_included. Qed.
 Lemma ge_list_lb_mono γ T T' :
-  T' ⊑ T → ge_list_lb γ T -∗ ge_list_lb γ T'.
+  T' ⊑ T → ge_list_lb γ T ⊢ ge_list_lb γ T'.
 Proof. intros. by apply embed_mono, own_mono, mono_list_lb_mono. Qed.
 Lemma ge_list_auth_lb_get_mono γ q T T' :
-  T' ⊑ T → ge_list_auth γ q T -∗ ge_list_lb γ T'.
+  T' ⊑ T → ge_list_auth γ q T ⊢ ge_list_lb γ T'.
 Proof. intros. etrans; [apply ge_list_auth_lb_get|by apply ge_list_lb_mono]. Qed.
 
 Lemma ge_list_auth_lb_valid γ q T T' :
@@ -649,7 +649,7 @@ Qed.
 Lemma ge_list_auth_update γ T T' :
   T ⊑ T' → ge_list_auth γ 1 T ==∗ ge_list_auth γ 1 T'.
 Proof.
-  intros. rewrite -embed_bupd. by apply embed_mono, own_update, mono_list_update.
+  intros. rewrite -embed_bupd. by apply bi.entails_wand, embed_mono, own_update, mono_list_update.
 Qed.
 Lemma ge_list_auth_update' γ T T' :
   T ⊑ T' → ge_list_auth γ 1 T ==∗ ge_list_auth γ 1 T' ∗ ge_list_lb γ T'.
@@ -748,8 +748,8 @@ Lemma StackInv'_graph_master_acc_instance :
   ∀ γg s q G, StackInv' γg s q G ⊢
     ∃ q', graph_master γg q' G ∗ (graph_master γg q' G -∗ StackInv' γg s q G).
 Proof.
-  intros. iDestruct 1 as (?????????) "[(?&?&?) ?]".
-  iExists _. iFrame. iIntros "?". eauto 10 with iFrame.
+  intros. iDestruct 1 as (?????????) "[(?&$&?) ?]".
+  iIntros "$". by iFrame.
 Qed.
 
 Lemma StackInv'_graph_snap_instance :
@@ -1440,7 +1440,7 @@ Proof.
           * iApply (view_at_mono' with "SL"); [done|].
             iClear "#". rewrite -(view_at_objective_iff (StackInv _ _ _ _ _)).
             iApply (view_at_mono with "BI"); [reflexivity|].
-            apply StackLocalLite_upgrade.
+            iApply StackLocalLite_upgrade.
           * iPureIntro. by apply (ElimStackLocalEvents_mono EL).
       - iFrame "SL'". iExists Mb'. simpl. iSplit; [|by iPureIntro].
         iApply (view_at_mono with "SLb'"); [done|]. apply StackLocalLite_from. }
@@ -2124,7 +2124,7 @@ Proof.
           * iApply (view_at_mono' with "SL"); [done|].
             iClear "#". rewrite -(view_at_objective_iff (StackInv _ _ _ _ _)).
             iApply (view_at_mono with "BI"); [reflexivity|].
-            apply StackLocalLite_upgrade.
+            iApply StackLocalLite_upgrade.
           * iPureIntro. by apply (ElimStackLocalEvents_mono EL).
       - iFrame "SL'". iExists Mb'. rewrite (StackLocalLite_from _ _ _ _ Gb').
         iFrame "SLb'". simpl. by iPureIntro. }
@@ -2373,7 +2373,7 @@ Proof.
           * iApply (view_at_mono' with "SL"); [done|].
             iClear "#". rewrite -(view_at_objective_iff (StackInv _ _ _ _ _)).
             iApply (view_at_mono with "BI"); [reflexivity|].
-            apply StackLocalLite_upgrade.
+            iApply StackLocalLite_upgrade.
           * iPureIntro. by apply (ElimStackLocalEvents_mono EL).
       - iFrame "SL'". iExists Mb'. rewrite (StackLocalLite_from _ _ _ _ Gb').
         iFrame "SLb'". simpl. by iPureIntro. }

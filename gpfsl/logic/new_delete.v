@@ -3,9 +3,6 @@ From gpfsl.logic Require Import proofmode.
 
 Require Import iris.prelude.options.
 
-From gpfsl.diaframe Require Import base_specs spec_notation.
-From diaframe Require Import proofmode_base lib.except_zero.
-
 Definition new : val :=
   λ: ["n"],
     if: "n" ≤ #0 then #((42%positive, 1337):loc)
@@ -27,23 +24,10 @@ Lemma wp_new E tid (n : Z):
       l ↦∗ repeat #☠ (Z.to_nat n) ∗
       [∗ list] i ∈ seq 0 (Z.to_nat n), meta_token (l >> i) ⊤ }}}.
 Proof.
-  iSteps. case_bool_decide; iSteps.
-  replace n with 0%Z by lia.
-  rewrite own_loc_na_vec_nil. iSteps.
-Qed.
-
-Global Instance wp_new_spec n E :
-  SolveSepSideCondition (↑histN ⊆ E) →
-  SPEC ⟨E⟩ {{ ⌜0 ≤ n⌝%Z }}
-    new [ #n ]
-  {{ (l : loc), RET #l;
-      (⎡†l…(Z.to_nat n)⎤ ∨ ⌜n = 0⌝) ∗
-      l ↦∗ repeat #☠ (Z.to_nat n) ∗
-      [∗ list] i ∈ seq 0 (Z.to_nat n), meta_token (l >> i) ⊤
-  }}.
-Proof.
-  move => HE. do 2 iStep. iApply wp_new; [exact HE | done | iSteps..].
-  rewrite own_loc_na_vec_nil. iSteps.
+  iIntros (?? Φ) "_ HΦ". wp_lam. wp_op; case_bool_decide.
+  - wp_if. assert (n = 0) as -> by lia. iApply "HΦ".
+    rewrite own_loc_na_vec_nil. auto.
+  - wp_if. wp_alloc l as "Hm" "H↦" "H†"; first lia. iApply "HΦ". subst. iFrame.
 Qed.
 
 Lemma wp_delete E tid (n:Z) l vl :
@@ -53,17 +37,7 @@ Lemma wp_delete E tid (n:Z) l vl :
   {{{ RET #☠; True }}}.
 Proof.
   iIntros (?? Φ) "[H↦ [H†|%]] HΦ";
-  wp_lam; wp_op; case_bool_decide; try lia;
-  wp_if; try wp_free; by iApply "HΦ".
+    wp_lam; wp_op; case_bool_decide; try lia;
+    wp_if; try wp_free; by iApply "HΦ".
 Qed.
-
-Global Instance wp_delete_spec (n:Z) l E:
-  SolveSepSideCondition (↑histN ⊆ E) →
-  SPEC ⟨E⟩ {{ (⎡†l…(Z.to_nat n)⎤ ∨ ⌜n = 0⌝) ∗ ▷ own_loc_vec l 1 (Z.to_nat n) }}
-    delete [ #n; #l]
-  {{ RET #☠; True }}.
-Proof.
-  move => HE. iSteps; case_bool_decide; try lia; iSteps.
-Qed.
-
 End specs.

@@ -23,6 +23,7 @@ Definition atomic_wp `{!noprolG Σ} {TA TB : tele}
       atomic_update (⊤∖E) (↑histN) α β (λ.. x y, POST x y -∗ Φ (f x y)) -∗
       WP e @ tid ; ⊤ {{ Φ }}.
 
+(* FIXME: this is no longer in synx with the notation in Iris proper *)
 Notation "'<<<' ∀ x1 .. xn , α '>>>' e @ tid ; E '<<<' ∃ y1 .. yn , β , 'RET' v , POST '>>>'" :=
   (atomic_wp (TA:=TeleS (λ x1, .. (TeleS (λ xn, TeleO)) .. ))
              (TB:=TeleS (λ y1, .. (TeleS (λ yn, TeleO)) .. ))

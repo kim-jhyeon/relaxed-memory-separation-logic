@@ -16,7 +16,7 @@ Section set_seq.
     unfold to_set. split.
     - destruct E as [|e' E].
       + simpl; set_solver.
-      + rewrite cons_length, set_seq_S_end_union_L. destruct E; simpl.
+      + rewrite cons_length, set_seq_S_end_union_L. destruct E as [|? E]; simpl.
         * rewrite (right_id_L _ _). set_solver.
         * intros Eqe.
           assert (Eq1 : S (length E) ∈ ({[e]} : gset _)).

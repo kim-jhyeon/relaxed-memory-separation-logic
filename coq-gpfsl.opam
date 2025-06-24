@@ -10,7 +10,7 @@ version: "dev"
 synopsis: "A combination of GPS and FSL in the promising semantics WITHOUT promises"
 
 depends: [
-  "coq-iris"  { (= "dev.2023-03-26.0.bd74c1d9") | (= "dev") }
+  "coq-iris"  { (= "dev.2024-07-19.0.426f2d2e") | (= "dev") }
   "coq-orc11" {= version}
 ]
 

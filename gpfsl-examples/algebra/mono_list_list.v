@@ -173,7 +173,7 @@ Section max_prefix_list_list.
     rewrite /to_max_prefix_list_list !fmap_map_seq !lookup_map_seq Nat.sub_0_r !list_lookup_fmap.
     rewrite !option_guard_True; [|lia..].
     destruct oll as [ll|]; simpl; last by rewrite !right_id.
-    destruct (ll !! i) as [l|]; simpl; last by rewrite !right_id.
+    destruct (ll !! i) as [l|] eqn:EQll; rewrite EQll /=; last by rewrite !right_id.
     destruct (ll1 !! i) as [l1|], (ll2 !! i) as [l2|]; simpl; [|done| |done].
     - rewrite -!Some_op. intros P V EQ%Some_dist_inj. f_equiv.
       move: (max_prefix_list_local_update l1 l2 P n (Some l)). naive_solver.
@@ -317,7 +317,7 @@ Section mono_list_list.
       (* NOTE: Can't [etrans]. "not a declared transitive relation". *)
       eapply (@transitivity (max_prefix_list_listR A) _ cmra_included_trans);
         [apply cmra_included_r|done].
-    - intros. split; [|by apply to_max_prefix_list_list_valid].
+    - intros H. split; [|by apply to_max_prefix_list_list_valid].
       (* NOTE: can't infer cmra in [cmra_included_proper]? *)
       (* rewrite {2}(core_id_dup (to_max_prefix_list_list ll1)). by f_equiv. *)
       move: H. rewrite !lookup_included => H i. move: {H}(H i).

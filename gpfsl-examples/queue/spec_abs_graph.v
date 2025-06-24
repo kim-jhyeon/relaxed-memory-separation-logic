@@ -231,7 +231,7 @@ Program Definition extended_strong_weak_queue_spec
   |}.
 Next Obligation.
   iIntros "* QI".
-  by iDestruct (sq.(QueueInv_QueueConsistent) with "QI") as %SC%strq_wkq_cons.
+  by iDestruct (QueueInv_QueueConsistent with "QI") as %SC%strq_wkq_cons.
 Qed.
 
 Program Definition strong_weak_queue_spec
@@ -249,7 +249,7 @@ Program Definition strong_weak_queue_spec
   |}.
 Next Obligation.
   iIntros "* QI".
-  by iDestruct (sq.(QueueInv_QueueConsistent) with "QI") as %SC%strq_wkq_cons.
+  by iDestruct (QueueInv_QueueConsistent with "QI") as %SC%strq_wkq_cons.
 Qed.
 
 (** Weak implies Basic *)
@@ -268,5 +268,5 @@ Program Definition weak_basic_queue_spec
   |}.
 Next Obligation.
   iIntros "* QI".
-  by iDestruct (wq.(QueueInv_QueueConsistent) with "QI") as %SC%wkq_bsq_cons.
+  by iDestruct (QueueInv_QueueConsistent with "QI") as %SC%wkq_bsq_cons.
 Qed.

@@ -6,7 +6,7 @@ From iris.proofmode Require Import tactics.
 From iris.base_logic.lib Require Import ghost_var ghost_map.
 
 From gpfsl.base_logic Require Import meta_data.
-From gpfsl.examples.algebra Require Import mono_list_list saved_vprop.
+From gpfsl.examples.logic Require Import saved_vprop.
 From gpfsl.logic Require Import logatom atomics invariants.
 
 From gpfsl.logic Require Import repeat_loop new_delete.
@@ -16,14 +16,17 @@ From gpfsl.examples.exchanger Require Import spec_composition code_split.
 
 Require Import iris.prelude.options.
 
+Local Instance frame_exist_instantiate_disabled :
+  FrameInstantiateExistDisabled := {}.
+
 Class xchgG Σ := XchgG {
-  xchg_omoGeneralG :> omoGeneralG Σ;
-  xchg_xchgG :> omoSpecificG Σ xchg_event xchg_state;
-  xchg_aolG :> appendOnlyLocG Σ;
-  xchg_stlG :> ghost_mapG Σ event_id (Z * view * eView);
-  xchg_strG :> ghost_mapG Σ event_id (event_id * Z * view * eView);
-  xchg_OFG :> ghost_mapG Σ event_id loc;
-  xchg_uniqTokG :> uniqTokG Σ;
+  #[local] xchg_omoGeneralG :: omoGeneralG Σ;
+  #[local] xchg_xchgG :: omoSpecificG Σ xchg_event xchg_state;
+  #[local] xchg_aolG :: appendOnlyLocG Σ;
+  #[local] xchg_stlG :: ghost_mapG Σ event_id (Z * view * eView);
+  #[local] xchg_strG :: ghost_mapG Σ event_id (event_id * Z * view * eView);
+  #[local] xchg_OFG :: ghost_mapG Σ event_id loc;
+  #[local] xchg_uniqTokG :: uniqTokG Σ;
 }.
 
 Definition xchgΣ : gFunctors := #[omoGeneralΣ; omoSpecificΣ xchg_event xchg_state; appendOnlyLocΣ; ghost_mapΣ event_id (Z * view * eView); ghost_mapΣ event_id (event_id * Z * view * eView); ghost_mapΣ event_id loc; uniqTokΣ].

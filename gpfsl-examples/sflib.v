@@ -117,38 +117,6 @@ Ltac clarify :=
     | H1: ?x = Some _, H2: ?x = Some _ |- _ => rewrite H2 in H1; sflib__clarify1
   end.
 
-(** Kill simple goals that require up to two econstructor calls. *)
-
-(* from CompCert-2.4/lib/Coqlib.v *)
-Ltac inv H := inversion H; clear H; subst.
-
-Ltac hinv x := move x at bottom; inversion x; clarify.
-
-Tactic Notation "hinv" ident(a) :=
-  (hinv a).
-Tactic Notation "hinv" ident(a) ident(b) :=
-  (hinv a; hinv b).
-Tactic Notation "hinv" ident(a) ident(b) ident(c) :=
-  (hinv a; hinv b c).
-Tactic Notation "hinv" ident(a) ident(b) ident(c) ident(d) :=
-  (hinv a b; hinv c d).
-
-Ltac hinvc x := hinv x; clear x.
-
-Tactic Notation "hinvc" ident(a) :=
-  (hinvc a).
-Tactic Notation "hinvc" ident(a) ident(b) :=
-  (hinvc a; hinvc b).
-Tactic Notation "hinvc" ident(a) ident(b) ident(c) :=
-  (hinvc a; hinvc b c).
-Tactic Notation "hinvc" ident(a) ident(b) ident(c) ident(d) :=
-  (hinvc a b; hinvc c d).
-Tactic Notation "hinvc" ident(a) ident(b) ident(c) ident(d) ident(e) :=
-  (hinvc a b c; hinvc d e).
-
-Ltac simpls  := simpl in *; try done.
-Ltac ins := simpl in *; try done; intros.
-
 Tactic Notation "case_eq" constr(x) := case_eq (x).
 
 Tactic Notation "case_eq" constr(x) "as" simple_intropattern(H) :=
@@ -418,7 +386,6 @@ Ltac des_ifs :=
     end.
 
 Ltac desf := clarify; des; des_ifs.
-Ltac isd := ins; desf.
 
 (** Create a copy of hypothesis [H]. *)
 Tactic Notation "dup" hyp(H) :=
@@ -730,7 +697,6 @@ Tactic Notation "s" := simpl.
 Tactic Notation "s" ident(a) := simpl a.
 Tactic Notation "s" constr(t) := simpl t.
 Tactic Notation "s" "in" hyp(H) := simpl in H.
-Tactic Notation "ss" := simpls.
 Tactic Notation "r" := red.
 Tactic Notation "r" "in" hyp(H) := red in H.
 Tactic Notation "rr" := repeat red.
@@ -784,14 +750,6 @@ Ltac clear_upto H :=
  | clear Hcrr ] end).
 
 Definition _Evar_sflib_ (A:Type) (x:A) := x.
-
-Tactic Notation "hide_evar" int_or_var(n) := let QQ := fresh "QQ" in
-  hget_evar n; intro;
-  lazymatch goal with [ H := ?X |- _] =>
-    set (QQ := X) in *; fold (_Evar_sflib_ X) in QQ; clear H
-  end.
-
-Ltac hide_evars := repeat (hide_evar 1).
 
 Ltac show_evars := repeat (match goal with [ H := @_Evar_sflib_ _ _ |- _ ] => unfold
  _Evar_sflib_ in H; unfold H in *; clear H end).

@@ -9,6 +9,9 @@ From gpfsl.examples.omo Require Export omo omo_preds append_only_loc.
 
 Require Import iris.prelude.options.
 
+Local Instance frame_exist_instantiate_disabled :
+  FrameInstantiateExistDisabled := {}.
+
 Local Open Scope Z_scope.
 
 Local Notation history := (history sevent_hist).

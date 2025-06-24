@@ -80,7 +80,7 @@ Section definitions.
 
   (* Ghost history ownership *)
   Definition hist_def (l : loc) (q : Qp) (C : cell) : iProp Σ
-    := mapsto l (DfracOwn q) (Some C).
+    := pointsto l (DfracOwn q) (Some C).
   Definition hist_aux : seal (@hist_def). Proof. by eexists. Qed.
   Definition hist := unseal hist_aux.
   Definition hist_eq : @hist = @hist_def := seal_eq hist_aux.
@@ -154,9 +154,10 @@ Notation "† l … n" := (hist_freeable l 1 n) (at level 20) : bi_scope.
   and [ownP]. *)
 Class noprolG Σ := NoProLG {
   noprolG_ownpG : ownPGS nopro_lang Σ;
-  noprolG_histG :> histGS Σ;
+  noprolG_histG : histGS Σ;
 }.
-Local Existing Instance noprolG_ownpG.
+#[local] Existing Instance noprolG_ownpG.
+#[global] Existing Instance noprolG_histG.
 
 (** [hist_inv_content] is a trick to allow access to [hist_ctx] even without WP.
   In particular, this allows [hist_ctx_hist_drop_singleton] to be used without a
@@ -279,8 +280,9 @@ Lemma hist_freeable_rel_stable_list_addins (𝑚s: list message) M1 M2 h
   hist_freeable_rel M2 h.
 Proof.
   move => HF. revert M2 ADD.
-  induction 𝑚s as [|𝑚 𝑚s IH] => M3 ADD; inversion ADD; subst; first done.
-  rewrite (memory_addins_eq _ _ _ ADD0).
+  induction 𝑚s as [|𝑚 𝑚s IH] => M3 ADD;
+    inversion ADD as [|????? NEXT ADD' WF CLOSED]; subst; first done.
+  rewrite (memory_addins_eq _ _ _ ADD').
   apply hist_freeable_rel_stable.
   - apply insert_non_empty.
   - apply IH; [|done] => ??. apply IND. by right.
@@ -301,7 +303,7 @@ Proof.
   { move => 𝑚 /elem_of_list_lookup [n' Eqn'].
     rewrite (EQL _ _ Eqn'). apply IND. apply lookup_lt_Some in Eqn'.
     by rewrite -(dealloc_step_length _ _ _ _ _ _ _ DEALLOC). }
-  inversion_clear DEALLOC. inversion_clear MEMALL.
+  inversion_clear DEALLOC as [??? MEMALL]. inversion_clear MEMALL.
   by eapply hist_freeable_rel_stable_list_addins.
 Qed.
 
@@ -321,29 +323,29 @@ Section hist.
   Global Instance hist_as_fractional l q C:
     AsFractional (hist l q C) (λ q, hist l q C)%I q.
   Proof. split; [done|apply _]. Qed.
-  Global Instance frame_hist p l C q1 q2 RES :
-    FrameFractionalHyps p (hist l q1 C) (λ q, hist l q C)%I RES q1 q2 →
-    Frame p (hist l q1 C) (hist l q2 C) RES | 5.
-  Proof. apply: frame_fractional. Qed.
+  Global Instance frame_hist p l C q1 q2 q :
+    FrameFractionalQp q1 q2 q →
+    Frame p (hist l q1 C) (hist l q2 C) (hist l q C) | 5.
+  Proof. apply: (frame_fractional (λ q, hist l q C)). Qed.
 
   Lemma hist_agree l p1 p2 C1 C2:
     hist l p1 C1 ∗ hist l p2 C2 ⊢ ⌜C1 = C2⌝.
   Proof.
     rewrite hist_eq. iIntros "[h1 h2]".
-    iDestruct (mapsto_agree with "h1 h2") as %?. iPureIntro. by simplify_eq.
+    iDestruct (pointsto_agree with "h1 h2") as %?. iPureIntro. by simplify_eq.
   Qed.
 
   Lemma hist_combine l p1 p2 C1 C2:
     hist l p1 C1 ∗ hist l p2 C2 ⊢ hist l (p1 + p2) C1 ∗ ⌜ C1 = C2 ⌝.
   Proof.
     rewrite hist_eq. iIntros "[h1 h2]".
-    iDestruct (mapsto_combine with "h1 h2") as "[$ %]".
+    iDestruct (pointsto_combine with "h1 h2") as "[$ %]".
     iPureIntro. by simplify_eq.
   Qed.
 
   Lemma hist_frac_1 l p C:
     hist l p C ⊢ ⌜ ✓ p ⌝.
-  Proof. by rewrite hist_eq /hist_def mapsto_valid. Qed.
+  Proof. rewrite hist_eq /hist_def. iApply pointsto_valid. Qed.
 
   (** Properties of freeable blocks *)
   Global Instance hist_freeable_timeless q l n : Timeless (†{q}l…n).
@@ -402,9 +404,9 @@ Section hist.
   Global Instance naread_as_fractional l q rs:
     AsFractional (naread l q rs) (λ q, naread l q rs)%I q.
   Proof. split; [done|apply _]. Qed.
-  Global Instance frame_naread p l rs q1 q2 RES :
-    FrameFractionalHyps p (naread l q1 rs) (λ q, naread l q rs)%I RES q1 q2 →
-    Frame p (naread l q1 rs) (naread l q2 rs) RES | 5.
+  Global Instance frame_naread p l rs q1 q2 q :
+    FrameFractionalQp q1 q2 q →
+    Frame p (naread l q1 rs) (naread l q2 rs) (naread l q rs) | 5.
   Proof. apply: frame_fractional. Qed.
 
   Lemma naread_combine l q1 q2 rs1 rs2:
@@ -462,9 +464,9 @@ Section hist.
   Global Instance atread_as_fractional l q rs:
     AsFractional (atread l q rs) (λ q, atread l q rs)%I q.
   Proof. split; [done|apply _]. Qed.
-  Global Instance frame_atread p l rs q1 q2 RES :
-    FrameFractionalHyps p (atread l q1 rs) (λ q, atread l q rs)%I RES q1 q2 →
-    Frame p (atread l q1 rs) (atread l q2 rs) RES | 5.
+  Global Instance frame_atread p l rs q1 q2 q :
+    FrameFractionalQp q1 q2 q →
+    Frame p (atread l q1 rs) (atread l q2 rs) (atread l q rs) | 5.
   Proof. apply: frame_fractional. Qed.
 
   Lemma atread_combine l q1 q2 rs1 rs2:
@@ -523,9 +525,9 @@ Section hist.
   Global Instance atwrite_as_fractional l q rs:
     AsFractional (atwrite l q rs) (λ q, atwrite l q rs)%I q.
   Proof. split; [done|apply _]. Qed.
-  Global Instance frame_atwrite p l rs q1 q2 RES :
-    FrameFractionalHyps p (atwrite l q1 rs) (λ q, atwrite l q rs)%I RES q1 q2 →
-    Frame p (atwrite l q1 rs) (atwrite l q2 rs) RES | 5.
+  Global Instance frame_atwrite p l rs q1 q2 q :
+    FrameFractionalQp q1 q2 q →
+    Frame p (atwrite l q1 rs) (atwrite l q2 rs) (atwrite l q rs) | 5.
   Proof. apply: frame_fractional. Qed.
 
   Lemma atwrite_agree l q1 q2 rs1 rs2:
@@ -843,12 +845,16 @@ Section hist.
           own hist_naread_name (◯ {[l >> i := (1%Qp, to_latT ∅)]}))).
   Proof.
     inversion_clear STEP.
+    rename select (alloc_step _ _ _ _ _ _ _) into ALLOC.
     have FRESH := alloc_step_mem_fresh _ _ _ _ _ _ _ ALLOC.
     rewrite -(alloc_step_length _ _ _ _ _ _ _ ALLOC) in FRESH.
     have DISJ := alloc_step_disjoint  _ _ _ _ _ _ _ ALLOC.
     rewrite (alloc_step_cell_list_map _ _ _ _ _ _ _ ALLOC).
-    inversion_clear ALLOC. inversion_clear MEMALL. rewrite -LEN.
+    inversion_clear ALLOC as [?? MEMALL VALL].
+    inversion_clear MEMALL as [LEN AMES ADD ALLOC].
+    rewrite -LEN.
     inversion_clear DRFPost. clear ALLOC LEN VALL n.
+    apply bi.entails_wand.
     revert l M' Vc AMES ADD FRESH LE.
     induction 𝑚s as [|𝑚 𝑚s IH] => l M3 Vc AMES ADD FRESH LE.
     { inversion ADD; subst; simpl in *. iIntros "(o1 & o2 & o3 & o4)".
@@ -856,7 +862,7 @@ Section hist.
     rewrite fmap_cons big_opL_cons.
     have Eq𝑚: 𝑚.(mloc) = l >> 0 by apply AMES.
     have NEqL := mem_list_disj_cons_rest _ _ DISJ.
-    inversion_clear ADD.
+    inversion_clear ADD as [|??? M2 ? NEXT ADD' WF CLOSED].
     assert (HN: M2 !!c mloc 𝑚 = ∅).
     { rewrite -(mem_list_addins_old _ _ _ _ NEXT) /=; last done.
       rewrite memory_cell_lookup_empty Eq𝑚. move : (FRESH 0%nat).
@@ -876,7 +882,7 @@ Section hist.
       iMod 1 as (Vc' LE') "((o&o') & (or&or') & (owa&owa') & (on&on'))".
       iExists (<[𝑚.(mloc):= [{ 𝑚.(mto),∅,∅,∅ }] ]> Vc'). iSplitL "".
       { iPureIntro. by rewrite -> LE'. }
-      rewrite (mem_cut_addins_na _ _ _ _ _ _ _ ADD0).
+      rewrite (mem_cut_addins_na _ _ _ _ _ _ _ ADD').
       iDestruct (big_sepL_mono with "o'") as "$".
       { intros k' ? _. by rewrite /= shift_nat_assoc. }
       rewrite HN cell_cut_empty_2 -Eq𝑚.
@@ -934,7 +940,8 @@ Section hist.
     iDestruct "HF" as %(WF & HhF & HC & LE).
     have FRESH: ∀ m, σ.(mem) !!c (l.1, m) = ∅.
     { move => ?. rewrite memory_cell_lookup_empty.
-      inversion_clear STEP. inversion_clear ALLOC. apply MEMALL. }
+      inversion_clear STEP.
+      destruct select (alloc_step _ _ _ _ _ _ _)  as [?? MEMALL]. apply MEMALL. }
     iMod (hist_ctx_alloc_vs _ _ _ _ _ _ _ _ _ _ _ _ STEP DRFPost LE
       with "[$Hhσ $Har $Haw $Hna]") as (Vc' LE')
         "((Hhσ'&Hh) & (Har'&Har) & (Haw'&Haw) & Hna' & Hn)"; [apply WF..|].
@@ -984,7 +991,7 @@ Section hist.
     ∗ ([∗ list] i ∈ seq 0 (Pos.to_nat n), ∃ rs, naread (l >> i) 1 rs)
     ==∗ ∃ Vc', ⌜𝓝' ⊑ Vc'⌝
         ∗ (gen_heap_interp (to_hist (mem_cut M' Vc'))
-        ∗ ([∗ list] i ∈ seq 0 (Pos.to_nat n), mapsto (l >> i) DfracDiscarded None))
+        ∗ ([∗ list] i ∈ seq 0 (Pos.to_nat n), pointsto (l >> i) DfracDiscarded None))
         ∗ (own hist_atread_name (● to_atr 𝓝')
           ∗ ([∗ list] i ∈ seq 0 (Pos.to_nat n), atread (l >> i) 1 ∅))
         ∗ (own hist_atwrite_name (● to_atw 𝓝')
@@ -993,10 +1000,12 @@ Section hist.
           ∗ ([∗ list] i ∈ seq 0 (Pos.to_nat n), naread (l >> i) 1 ∅)).
   Proof.
     inversion_clear STEP. subst. simpl in *.
+    rename select (dealloc_step _ _ _ _ _ _ _) into DEALLOC.
     have DISJ := dealloc_step_disjoint  _ _ _ _ _ _ _ DEALLOC.
-    inversion_clear DEALLOC. inversion_clear MEMALL. inversion_clear DRFPost.
+    inversion_clear DEALLOC as [??? MEMALL VALL].
+    inversion_clear MEMALL as [LEN DMES ADD' DEALLOC]. inversion_clear DRFPost.
     rewrite -LEN. clear DEALLOC LEN VALL n.
-    revert l M' Vc DMES ADD LE.
+    revert l M' Vc DMES ADD' LE.
     induction 𝑚s as [|𝑚 𝑚s IH] => l M3 Vc DMES ADD LE.
     { inversion ADD; subst; simpl in *.
       iIntros "(own & oar & _ & oaw & _ & ona &_)".
@@ -1027,14 +1036,14 @@ Section hist.
     { rewrite Eqseq -fmap_S_seq big_sepL_cons. iDestruct "onal" as "[$ onal]".
       rewrite big_sepL_fmap big_sepL_mono; [done|] => ? n ? /=.
       iDestruct 1 as (?) "?". iExists _. by rewrite shift_nat_assoc. }
-    inversion_clear ADD.
+    inversion_clear ADD as [|??? M2 ? NEXT ADD' WF CLOSED].
     specialize (IH (mem_list_disj_cons _ _ DISJ) (l >> 1)).
     iMod (IH with "[$own1 $ownl $oar $oarl $oaw $oawl $ona $onal]")
       as (Vc' LE') "((own1&ownl) & (oar&oarl) & (oaw&oawl) & ona & onal)";
       [|exact NEXT|done|].
     { move => ???. rewrite shift_nat_assoc. by apply DMES. }
     clear IH. rewrite Eqseq -fmap_S_seq. setoid_rewrite big_sepL_cons.
-    iAssert ([∗ list] i ∈ (S <$> seq 0 (length 𝑚s)), mapsto (l >> i) _ None)%I
+    iAssert ([∗ list] i ∈ (S <$> seq 0 (length 𝑚s)), pointsto (l >> i) _ None)%I
       with "[ownl]" as "$".
     { rewrite big_sepL_fmap big_sepL_mono; [done|] => ???.
       by rewrite shift_nat_assoc. }
@@ -1058,7 +1067,7 @@ Section hist.
     { iPureIntro. by rewrite /= LE'. }
     destruct (DMES 0%nat 𝑚) as (EqLoc&EqVal&EqV&MAX &_); [done|].
     iSplitL "hist own1"; last iSplitL "atr oar"; last iSplitL "atw oaw".
-    - rewrite (mem_cut_addins_na _ _ _ _ _ _ _ ADD0).
+    - rewrite (mem_cut_addins_na _ _ _ _ _ _ _ ADD').
       have MAX2: ∀ t', is_Some ((M2 !!c 𝑚.(mloc)) !! t') → Pos.lt t' 𝑚.(mto).
       { rewrite -(mem_list_addins_old _ _ _ _ NEXT);
           last by apply mem_list_disj_cons_rest.
@@ -1069,7 +1078,7 @@ Section hist.
         last by (rewrite EMP; apply cell_deallocated_singleton).
       rewrite EqLoc shift_0.
       iMod (gen_heap_update with "own1 hist") as "[$ hist]".
-      iApply (mapsto_persist with "hist").
+      iApply (pointsto_persist with "hist").
     - iDestruct (hist_ctx_atread_full with "[$oar $atr]") as %Eqrs.
       rewrite atread_eq -own_op. iApply (own_update_2 with "oar atr").
       apply auth_update. rewrite /= to_atr_insert EqLoc shift_0.
@@ -1193,11 +1202,14 @@ Section hist.
     - iPureIntro. split; [done|]. inversion_clear STEP.
       have Eq𝑚 : C !! 𝑚.(mto) = Some 𝑚.(mbase).
       { rewrite EqC cell_cut_lookup_Some -memory_lookup_cell. split; [done|].
-        change (Some t ⊑ Some 𝑚.(mto)). etrans; last (inversion READ; apply PLN).
+        change (Some t ⊑ Some 𝑚.(mto)).
+        rename select (read_helper _ _ _ _ _ _ _) into READ.
+        etrans; last (inversion READ as [PLN]; apply PLN).
         destruct ALL as (t'&m'&Eqt'&Eqv'&SL'). etrans; last apply SL'.
         apply (cell_cut_lookup_Some (σ.(mem) !!c 𝑚.(mloc)) _ _ m').
         by rewrite -EqC. }
-      do 3 (split; [done|]). by eapply ALLOC.
+      do 3 (split; [done|]).
+      lazymatch goal with [ X : allocated _ _ |- _] => by eapply X end.
     - iDestruct 1 as (???) "(Hhσ & HhF & Hna & Haw & Har & Hsc & HV & HF)".
       iMod (own_lat_auth_update_join _ _ 𝓥'.(acq) with "HV")
         as "[HV' HV]".
@@ -1294,12 +1306,14 @@ Section hist.
     iDestruct (hist_ctx_read_msg with "ctx hist") as "#VS".
     iIntros "!>" (σ' 𝓥 𝓥' v o q' tr rs (STEP & DRF & ALL & CLOSED)).
     inversion STEP. subst; clear STEP. simpl in *.
-    iDestruct ("VS" $! 𝓥 𝓥' 𝑚 o tr with "[//]") as "{VS} [Ext VS]".
+    iDestruct ("VS" $! 𝓥 𝓥' with "[//]") as "{VS} [Ext VS]".
     iDestruct "Ext" as %[? [? [? [? ?]]]]. iIntros "or".
     iSplitR "VS or".
-    - iPureIntro. do 2 (split; [done|]). by exists 𝑚.(mto), 𝑚.(mbase).
+    - iPureIntro. do 2 (split; [done|]). by do 2 eexists.
     - iIntros "Hσ". iMod ("VS" with "Hσ") as "[Hσ $]".
-      inversion_clear DRF. inversion_clear DRF0.
+      inversion_clear DRF.
+      lazymatch goal with [ X : drf_post_read _ _ _ _ _ |- _] =>
+        inversion_clear X as [? POST] end.
       case_decide; destruct POST as [POST1 POST2]; destruct σ'; simpl in *; subst.
       + iApply (hist_ctx_atread_update with "Hσ or").
       + iApply (hist_ctx_naread_update with "Hσ or").
@@ -1312,7 +1326,7 @@ Section hist.
     let Vc' o 𝑚 : view
       := (if decide (Relaxed ⊑ o)
           then add_awrite_id Vc l 𝑚.(mto) else set_write_time Vc l 𝑚.(mto)) in
-    gen_heap_interp (to_hist (mem_cut M1 Vc)) -∗ hist l 1 C -∗
+    gen_heap_interp (to_hist (mem_cut M1 Vc)) ⊢ hist l 1 C -∗
     □ ∀ o 𝑚 (Vr: view) (M2: memory) 𝓥1 𝓥2 𝓝1 𝓝2,
       ⌜𝑚.(mloc) = l ∧
         write_step 𝓥1 M1 𝑚 o Vr 𝓥2 M2 ∧
@@ -1335,13 +1349,14 @@ Section hist.
     iIntros "!>" (o 𝑚 Vr M2 L1 L2 𝓝1 𝓝2
                   (EQLOC & WRITE & DRFR & DRFP & ALL & LE & ISVAL)).
     iSplitL "".
-    { iPureIntro. inversion_clear WRITE. inversion_clear WRITE0.
+    { iPureIntro. inversion_clear WRITE as [WRITE' WVIEW].
+    inversion_clear WRITE' as [MEM ? CLOSED ISVAL' ALLOC ALL'].
       subst.
       destruct (mem_cut_write 𝑚.(mloc) _ _ _ _ _ _ Vc _ t (M1 !!c 𝑚.(mloc))
                           MEM DRFR DRFP LE) as [C0[Eq2 [LE' Eq3]]];
         [done| |done|by inversion WVIEW|split; last split];
         [..|split; last done]; last done.
-      - change (Some t ⊏ Some (mto 𝑚)). inversion_clear WVIEW.
+      - change (Some t ⊏ Some (mto 𝑚)). inversion_clear WVIEW as [RLX].
         eapply strict_transitive_r; [|apply RLX].
         etrans; [|by apply view_sqsubseteq].
         destruct ALL as (t'&m'&?&?&SL). etrans; [|apply SL].
@@ -1354,7 +1369,7 @@ Section hist.
           by rewrite (set_write_time_id _ _ _ Eqt).
         + by rewrite Eq3 -mem_cut_insert_set_write.
       - rewrite /C'. case_decide; [|done]. apply cell_addins_cell_cut.
-        inversion MEM. by inversion ADD. }
+        inversion MEM as [?? ADD]. by inversion ADD. }
     iIntros "own hist".
     rewrite hist_eq.
     iMod (gen_heap_update with "own hist") as "[own $]".
@@ -1451,15 +1466,15 @@ Section hist.
                     then atwrite 𝑚.(mloc) 1 (ws ∪ {[𝑚.(mto)]})
                     else atwrite 𝑚.(mloc) 1 ws)%I
         with "[Haw ATW]" as ">(Haw & $)".
-      { clear -DRFP. inversion DRFP. subst. case_decide; rewrite POST.
+      { clear -DRFP. inversion DRFP as [? POST]. subst. case_decide; rewrite POST.
         - by iMod (hist_ctx_atwrite_update_1 with "Haw ATW") as "[$ $]".
         - rewrite to_atw_set_write_time. by iFrame. }
       iExists _, _, _. rewrite EQSC -Eq.
       rewrite (_: to_atr σ'.(na) = to_atr σ.(na)); last first.
-      { clear -DRFP. inversion DRFP. subst. case_decide; rewrite POST.
+      { clear -DRFP. inversion DRFP as [? POST]. subst. case_decide; rewrite POST.
         - by rewrite to_atr_add_awrite_id. - by rewrite to_atr_set_write_time. }
       rewrite (_: to_nar σ'.(na) = to_nar σ.(na)); last first.
-      { clear -DRFP. inversion DRFP. subst. case_decide; rewrite POST.
+      { clear -DRFP. inversion DRFP as [? POST]. subst. case_decide; rewrite POST.
         - by rewrite to_nar_add_awrite_id. - by rewrite to_nar_set_write_time. }
       iFrame. iPureIntro. split; last split; last split; [..|done].
       + by eapply write_step_global_wf.
@@ -1571,7 +1586,7 @@ Section hist.
     iDestruct ("VS" $! tr ow 𝑚2 _ _ 𝓥2 𝓥3 𝓝2 σ'.(na) with "[%]") as "[FACT2 _] {VS}".
     { do 3 (split; [done|]). split; [by rewrite EqL2|]; split; [done|].
       split; [|by rewrite Eqvw].
-      clear -DRFR RLXR LE EqL1. inversion DRFR.
+      clear -DRFR RLXR LE EqL1. inversion DRFR as [? POST].
       rewrite (decide_True _ _ RLXR) in POST. destruct POST.
       subst. by apply add_aread_id_mono. }
     iDestruct "FACT" as %(Ext1 & GH & Eqt1 & RH & ?).
@@ -1591,7 +1606,7 @@ Section hist.
     iDestruct ("VS" $! ow 𝑚2 _ _ 𝓥2 𝓥3 𝓝2 σ'.(na) with "[%]") as "{VS} [FACT2 VS]".
     { do 3 (split; [done|]). split; [by rewrite EqL2|]. split; [done|].
       split; [|by rewrite Eqvw].
-      clear -DRFR RLXR LE EqL1. inversion DRFR.
+      clear -DRFR RLXR LE EqL1. inversion DRFR as [? POST].
       rewrite (decide_True _ _ RLXR) in POST. destruct POST.
       subst. by apply add_aread_id_mono. }
     iMod ("VS" with "[Hhσ] hist") as "[Hhσ' hist] {VS}".
@@ -1606,9 +1621,9 @@ Section hist.
     rewrite -EqCut mem_cut_add_awrite_id EQSC.
     iFrame "Hhσ' HhF HV'".
     have Eqna' : σ'.(na) = add_awrite_id (add_aread_id σ.(na) l tr) l 𝑚2.(mto).
-    { clear -DRFR DRFWR DRFWP RLXW RLXR EqL1 EqL2. inversion DRFWP.
+    { clear -DRFR DRFWR DRFWP RLXW RLXR EqL1 EqL2. inversion DRFWP as [? POST].
       rewrite (decide_True _ _ RLXW) in POST. rewrite POST -EqL2. clear POST.
-      f_equal. inversion DRFR. rewrite (decide_True _ _ RLXR) in POST.
+      f_equal. inversion DRFR as [? POST]. rewrite (decide_True _ _ RLXR) in POST.
       destruct POST as [POST _]. by rewrite POST EqL2. }
     rewrite Eqna' to_nar_add_awrite_id to_nar_add_aread_id to_atr_add_awrite_id.
     iFrame "Hna Har' Hsc". iSplitL "Haw'".
@@ -1660,14 +1675,20 @@ Section hist.
     iIntros "!>" (σ' 𝓥 𝓥' vr vw or ow q tr 𝑚 rs ws).
     iIntros ((STEP & DRFR & DRFP & ALL & EQL & CLOSED & RLXR & RLXW)) "AR AW".
     have ? := machine_step_global_wf _ _ _ _ _ _ _ STEP DRFR DRFP WFσ CLOSED.
-    inversion STEP. subst; clear STEP.
-    inversion_clear DRFP. inversion_clear DRF. simplify_eq.
+    inversion STEP as [| | | |𝑚1 ??? 𝓥2 | | |]. subst; clear STEP.
+    inversion_clear DRFP.
+    lazymatch goal with [ X : drf_post_update _ _ _ _ _ |- _] =>
+      inversion_clear X as [? POST] end.
+    simplify_eq.
     set 𝓝2 := (add_aread_id (na σ) (mloc 𝑚) tr). destruct POST as [POST1 POST2].
+    rename select (mloc _ = mloc 𝑚) into SAMEM.
     iDestruct ("VS" $! (mkGB σ'.(sc) σ'.(na) σ'.(mem)) 𝓥 𝓥2 𝓥' 𝓝2 𝑚1 𝑚 with "[%] AR AW")
       as (C') "{VS} [FACTS VS]".
-    { rewrite SAME. do 7 (split; [done|]). split.
+    { rewrite SAMEM. do 7 (split; [done|]). split.
       { constructor. by rewrite (decide_True _ _ RLXR). } split; [done|]. split.
-      { inversion_clear DRFR. inversion_clear DRFW.
+      { inversion_clear DRFR.
+        lazymatch goal with [ X : drf_pre_write _  _ _ _ _ |- _] =>
+          inversion_clear X as [ReadNA AllW WriteNA] end.
         constructor; last by rewrite decide_True.
         - rewrite add_aread_id_eqnr ReadNA.
           by eapply view_sqsubseteq, read_step_tview_sqsubseteq.
@@ -1679,7 +1700,9 @@ Section hist.
     assert (NEQ: default ∅ 𝑚1.(mbase).(mrel) !!w 𝑚.(mloc) ⊏ Some (mto 𝑚)).
     { destruct 𝑚1.(mbase).(mrel) as [Vm1|] eqn:EqVm1.
       - simpl. assert (EqL:=WFL _ _ Eq1 _ EqVm1).
-        simpl in EqL. rewrite -EqL ADJ. clear.
+        simpl in EqL. rewrite -EqL.
+        lazymatch goal with [ X : mto 𝑚 = (_ + 1)%positive |- _] => rewrite X end.
+        clear.
         (* TODO reduction? *)
         change (𝑚1.(mto) ⊏ 𝑚1.(mto) + 1)%positive.
         apply strict_spec_alt. split; [|lia].
@@ -1698,14 +1721,14 @@ Section hist.
       assert (SL:= write_helper_seen_local_write RLXW WH).
       clear -NEQ SL. rewrite /seen_local in SL. intros Eq. rewrite Eq in NEQ.
       apply : (irreflexivity (⊏) (_ !!w _)). eapply strict_transitive_l; eauto. } split.
-    { assert (FR := write_helper_fresh WH). rewrite SAME. clear -Ext1 FR.
+    { assert (FR := write_helper_fresh WH). rewrite SAMEM. clear -Ext1 FR.
       eapply strict_transitive_r; by [apply view_sqsubseteq, Ext1|]. } split.
-    { by rewrite SAME. } split.
-    { by rewrite SAME. } split.
+    { by rewrite SAMEM. } split.
+    { by rewrite SAMEM. } split.
     { clear -LEt NEQ. intros Le. apply : (irreflexivity (⊏) (_ !!w _)).
       eapply strict_transitive_l; [|exact LEt]. eapply strict_transitive_r; [|exact NEQ].
       by apply view_sqsubseteq, Le. }
-    repeat split; [done|..|by rewrite SAME].
+    repeat split; [done|..|by rewrite SAMEM].
     - case decide => [?|//]. subst or.
       by apply (write_helper_acq_tview_include WH), (read_helper_view_relaxed RH).
     - case decide => [?|//]. subst or.
@@ -1729,7 +1752,9 @@ Section hist.
       iPureIntro. do 2 (split; [done|]). split;[|done].
       by apply (machine_step_view_join_update _ _ _ _ _ _ _ _ STEP).
     - iDestruct (seen_own_join with "HV") as "$".
-      iPureIntro. split; [done|by inversion STEP; inversion FACQ].
+      iPureIntro. split; [done|].
+      inversion STEP.
+      by destruct select (acq_fence_step _ _).
   Qed.
 
   Lemma hist_ctx_rel_fence σ 𝓥 𝓥'
@@ -1749,7 +1774,8 @@ Section hist.
     - iExists _, _,_. iFrame. iPureIntro. do 2 (split; [done|]). split; [|done].
       by apply (machine_step_view_join_update _ _ _ _ _ _ _ _ STEP).
     - iDestruct (seen_own_join with "HV") as "$".
-      iPureIntro. split; [done|by inversion FREL].
+      iPureIntro. split; [done|].
+      by destruct select (rel_fence_step _ _).
   Qed.
 
   Lemma hist_ctx_sc_fence σ σ' 𝓥 𝓥' 𝓢
@@ -1764,7 +1790,8 @@ Section hist.
     iDestruct "Hσ" as (hF V ?) "(Hhσ & HhF & Hna & Haw & Hat & HSC & HV & HF)".
     iDestruct "HF" as %(WF & HhF & HC & ?).
     inversion STEP. subst.
-    match goal with H : mem _ = mem _ |- _ => rename H into Eqm end.
+    rename select (sc_fence_step _ _ _ _) into FSC.
+    rename select (mem _ = mem _) into Eqm.
     have ?: σ.(sc) ⊑ σ'.(sc).
     { inversion FSC. by eapply sc_fence_helper_sc_sqsubseteq. }
     iMod (own_lat_auth_update _ _ σ'.(sc) with "HSC") as "[HSC SC']"; first done.
@@ -1791,7 +1818,8 @@ Section hist.
     iDestruct 1 as (hF V ?) "(Hhσ & HhF & Hna & Haw & Hat & HSC & HV & HF)".
     iDestruct "HF" as %(WF & HhF & HC & ?).
     inversion STEP. subst.
-    match goal with H : mem _ = mem _ |- _ => rename H into Eqm end.
+    rename select (sc_fence_step _ _ _ _) into FSC.
+    rename select (mem _ = mem _) into Eqm.
     have ?: σ.(sc) ⊑ σ'.(sc).
     { inversion FSC. by eapply sc_fence_helper_sc_sqsubseteq. }
     iMod (own_lat_auth_update _ _ σ'.(sc) with "HSC") as "[HSC SC']"; first done.

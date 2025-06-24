@@ -6,7 +6,7 @@ From gpfsl.base_logic Require Import iwp.
 From gpfsl.lang Require Export notation tactics.
 From gpfsl.base_logic Require Export vprop na weakestpre.
 From gpfsl.base_logic Require Import history base_lifting.
-From gpfsl.logic Require Export relacq.
+From gpfsl.logic Require Export relacq sc.
 
 Require Import iris.prelude.options.
 
@@ -19,7 +19,7 @@ Implicit Types (E : coPset) (e : expr) (v : val) (Φ : val → vProp Σ) (tid : 
 
 Lemma wp_bind {tid E e} K Φ (SUB: ↑histN ⊆ E) :
   WP e @ tid; E {{ v, WP fill K (of_val v) @ tid; E {{ Φ }} }}
-  -∗ WP fill K e @ tid; E {{ Φ }}.
+  ⊢ WP fill K e @ tid; E {{ Φ }}.
 Proof. (* in iProp *)
   constructor => ?. rewrite wp_eq /wp_def /=.
   iIntros "WP" (𝓥 Ext) "H𝓥 #s".
@@ -31,7 +31,7 @@ Proof. (* in iProp *)
 Qed.
 
 Lemma wp_bindi {tid E e} Ki Φ (SUB: ↑histN ⊆ E) :
-  WP e @ tid; E {{ v, WP fill_item Ki (of_val v) @ tid; E {{ Φ }} }} -∗
+  WP e @ tid; E {{ v, WP fill_item Ki (of_val v) @ tid; E {{ Φ }} }} ⊢
   WP fill_item Ki e @ tid; E {{ Φ }}.
 Proof. (* in iProp *)
   constructor => ?. rewrite wp_eq /wp_def /=.
@@ -53,13 +53,13 @@ Lemma wp_fork tid e E (SUB: ↑histN ⊆ E) :
 Proof.
   rewrite wp_eq /wp_def /=. iStartProof (iProp _). iIntros (Φ V).
   iIntros "WP" (??) "HΦ". iIntros (𝓥 ?) "H𝓥 #s".
-  iApply wp_lift_atomic_head_step; eauto.
+  iApply wp_lift_atomic_base_step; eauto.
   iIntros (σ1 ????) "Hσ !>". iSplit.
-  - iPureIntro. destruct (fork_head_step e σ1 𝓥) as [σ2 [𝓥2 STEP]].
+  - iPureIntro. destruct (fork_base_step e σ1 𝓥) as [σ2 [𝓥2 STEP]].
     econstructor. do 3 eexists. exact STEP.
   - iNext. iSpecialize ("HΦ" with "[]"); first done.
     iMod (hist_interp_seen_wf with "Hσ s") as "[Hσ [%WF %HC]]"; [done|].
-    iIntros (v2 σ2 efs Hstep) "_"; inv_head_step. iModIntro. iFrame. iSplit; [|done].
+    iIntros (v2 σ2 efs Hstep) "_"; inv_base_step. iModIntro. iFrame. iSplit; [|done].
     iDestruct (seen_mono _ _ (nopro_lang.forkView_subseteq _) with "s") as "s'".
     iMod (own_alloc (● to_latT (nopro_lang.forkView 𝓥))) as (tid') "H𝓥'";
       [by apply auth_auth_valid|].
@@ -179,7 +179,7 @@ Qed.
 Lemma wp_write_non_atomic l v tid E:
   ↑histN ⊆ E → {{{ l ↦ ? }}} #l <- v @ tid; E {{{ RET #☠; l ↦ v }}}.
 Proof. (* in iProp *)
-  iIntros (? Φ). constructor => ?.
+  iIntros (? Φ). apply bi.entails_wand. constructor => ?.
   iIntros "own" (V ?) "Post". rewrite wp_eq /wp_def. iIntros (??) "H𝓥 s".
   iApply iwp_fupd. iApply (iwp_write_non_atomic with "[$s $own]"); [done..|].
   iNext. iIntros (𝓥') "(% & ? & ?)".
@@ -191,7 +191,7 @@ Qed.
 Lemma wp_write_atomic l v o tid E (HRLX: Relaxed ⊑ o) :
   ↑histN ⊆ E → {{{ l ↦ ? }}} Write o #l v @ tid; E {{{ RET #☠; l ↦ v }}}.
 Proof.
-  iIntros (? Φ). constructor => ?.
+  iIntros (? Φ). apply bi.entails_wand. constructor => ?.
   iIntros "own" (? ->) "Post". iApply wp_hist_inv; [done|]. iIntros (? ->) "#HInv".
   rewrite wp_eq /wp_def. iIntros (𝓥 ->) "H𝓥 s".
   iApply iwp_fupd. rewrite own_loc_eq.
@@ -233,7 +233,7 @@ Lemma fill_base_constructor K e e':
   (e' = FenceRel ∨ e' = FenceAcq ∨ e' = FenceSC) →
   fill K e = e' → e = e' ∧ K = [].
 Proof.
-  revert e. induction K as [|k K] => e; first done.
+  revert e. induction K as [|k K IHK] => e; first done.
   destruct k; simpl; move => Eq1 /(IHK _ Eq1) [??];
     subst e'; destruct Eq1 as [|[|]] => //.
 Qed.
@@ -242,7 +242,7 @@ Qed.
    taking a step *)
 
 Lemma wp_rel_revert_view_at (P : vProp Σ) e tid E Φ :
-  △{tid} P -∗
+  △{tid} P ⊢
   (∀ V : view, △{tid} (⊒V) -∗ @{V} P -∗ ⊒V -∗ WP e @ tid; E {{ Φ }}) -∗
   WP e @ tid; E {{ Φ }}.
 Proof.
@@ -267,7 +267,7 @@ Proof.
 Qed.
 
 Lemma wp_rel_fence_intro (P : vProp Σ) tid E Φ (SUB: ↑histN ⊆ E):
-  P -∗ WP FenceRel @ tid; E {{ v, △{tid} P -∗ Φ v }}
+  P ⊢ WP FenceRel @ tid; E {{ v, △{tid} P -∗ Φ v }}
     -∗ WP FenceRel @ tid; E {{ v, Φ v }}.
 Proof.
   constructor => V. iIntros "P" (? Ext0) "WP".
@@ -284,7 +284,7 @@ Proof.
   rewrite /= -!fill_base_nopro in He1', He2'. inversion He1'. clear He1'. subst.
   have Eq: e_ = FenceRel ∧ K = [] by apply fill_base_constructor; [left|].
   destruct Eq. subst e_ K; simpl.
-  have Ext': 𝓥 ⊑ 𝓥2 by eapply nopro_lang.head_step_tview_sqsubseteq.
+  have Ext': 𝓥 ⊑ 𝓥2 by eapply nopro_lang.base_step_tview_sqsubseteq.
   iIntros "!> !>". iMod "WP". iModIntro. iMod "WP" as "($ & WP & $)".
   iDestruct (wp_larger_view_post with "WP") as "WP".
   iModIntro. iApply iwp_fupd. iApply (iwp_wand with "WP").
@@ -294,7 +294,10 @@ Proof.
   iExists _. iFrame. rewrite view_at_unfold_2.
   assert (𝓥.(cur) ⊑ 𝓥3.(frel)); [|by iFrame].
   simpl in Ext3. rewrite Ext' -Ext3.
-  inv_head_step. inversion PStep. by inversion FREL.
+  inv_base_step.
+  lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ _ _ |- _] =>
+    inversion X end.
+  by destruct select (rel_fence_step _ _).
 Qed.
 
 Global Instance elim_modal_wp_rel_fence (P : vProp Σ) tid E Φ p :
@@ -321,7 +324,7 @@ Qed.
 
 (** Acquire fences *)
 Lemma wp_acq_intro (P : vProp Σ) e tid E Φ :
-  P -∗
+  P ⊢
   (▽{tid} P -∗ WP e @ tid; E {{ Φ }}) -∗
   WP e @ tid; E {{ Φ }}.
 Proof.
@@ -334,7 +337,7 @@ Proof.
 Qed.
 
 Lemma wp_acq_fence_elim (P : vProp Σ) tid E Φ (SUB: ↑histN ⊆ E):
-  ▽{tid} P -∗ WP FenceAcq @ tid; E {{ v, P -∗ Φ v }}
+  ▽{tid} P ⊢ WP FenceAcq @ tid; E {{ v, P -∗ Φ v }}
   -∗ WP FenceAcq @ tid; E {{ v, Φ v }}.
 Proof.
   constructor => ?. iIntros "AP" (V ->) "WP". rewrite wp_eq /wp_def /=.
@@ -351,14 +354,17 @@ Proof.
   rewrite /= -!fill_base_nopro in He1', He2'. inversion He1'. clear He1'. subst.
   have Eq: e_ = FenceAcq ∧ K = [] by apply fill_base_constructor; [right;left|].
   destruct Eq. subst e_ K; simpl.
-  have Ext': 𝓥' ⊑ 𝓥2. { by eapply nopro_lang.head_step_tview_sqsubseteq. }
+  have Ext': 𝓥' ⊑ 𝓥2. { by eapply nopro_lang.base_step_tview_sqsubseteq. }
   iIntros "!> !>". iMod "WP". iModIntro. iMod "WP" as "($ & WP & $)".
   iDestruct (wp_larger_view_post with "WP") as "WP".
   iModIntro. iApply (iwp_wand with "WP").
   iIntros ([v 𝓥3]) "/= (% & _ & $ & H)". iApply "H". rewrite view_at_unfold_2.
   assert (𝓥Acq.(acq) ⊑ 𝓥3.(cur)); [|by iFrame].
   rewrite H𝓥Acq.
-  inv_head_step. inversion PStep. inversion FACQ. subst. simpl in *.
+  inv_base_step.
+  lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ _ _ |- _] =>
+    inversion X end.
+  destruct select (acq_fence_step _ _). subst.
   change 𝓥'.(acq) with (acq_fence_tview 𝓥').(cur). by f_equiv.
 Qed.
 
@@ -386,7 +392,7 @@ Qed.
 
 (** SC fences *)
 Lemma wp_sc_fence_rel_intro (P : vProp Σ) tid E Φ (SUB: ↑histN ⊆ E):
-  P -∗ WP FenceSC @ tid; E {{ v, △{tid} P -∗ Φ v }}
+  P ⊢ WP FenceSC @ tid; E {{ v, △{tid} P -∗ Φ v }}
   -∗ WP FenceSC @ tid; E {{ v, Φ v }}.
 Proof.
   constructor => V. iIntros "P" (? Ext0) "WP".
@@ -403,7 +409,7 @@ Proof.
   rewrite /= -!fill_base_nopro in He1', He2'. inversion He1'. clear He1'. subst.
   have Eq: e_ = FenceSC ∧ K = [] by apply fill_base_constructor; [right;right|].
   destruct Eq. subst e_ K; simpl.
-  have Ext': 𝓥 ⊑ 𝓥2 by eapply nopro_lang.head_step_tview_sqsubseteq.
+  have Ext': 𝓥 ⊑ 𝓥2 by eapply nopro_lang.base_step_tview_sqsubseteq.
   iIntros "!> !>". iMod "WP". iModIntro. iMod "WP" as "($ & WP & $)".
   iDestruct (wp_larger_view_post with "WP") as "WP".
   iModIntro. iApply iwp_fupd. iApply (iwp_wand with "WP").
@@ -413,33 +419,15 @@ Proof.
   iExists _. iFrame. rewrite view_at_unfold_2.
   assert (𝓥.(cur) ⊑ 𝓥3.(frel)); [|by iFrame].
   simpl in Ext3. rewrite Ext' -Ext3.
-  inv_head_step. inversion PStep. inversion FSC. by inversion SC.
-Qed.
-
-Global Instance elim_modal_wp_sc_fence_rel (P : vProp Σ) tid E Φ p:
-  ElimModal (↑histN ⊆ E) p true P True
-                (WP FenceSC @ tid; E {{ Φ }})
-                (WP FenceSC @ tid; E {{ v, (△{tid} P -∗ Φ v)%I }}).
-Proof.
-  rewrite /ElimModal bi.intuitionistically_if_elim /= => ?.
-  iIntros "[P WP]". iSpecialize ("WP" with "[//]").
-  by iApply (wp_sc_fence_rel_intro with "P WP").
-Qed.
-
-Lemma wp_sc_rel_fence (P: vProp Σ) tid E:
-  ↑histN ⊆ E → {{{ P }}} FenceSC @ tid; E {{{ RET #☠; △{tid} P }}}.
-Proof.
-  iIntros (SUB Φ). iStartProof (iProp _). iIntros (?) "P". iIntros (? ->) "Post".
-  iApply (wp_sc_fence_rel_intro _ _ _ Φ with "P"); [done|].
-  rewrite wp_eq /wp_def. iIntros (𝓥 ->) "H𝓥 s".
-  iApply iwp_fupd. iApply (iwp_sc_fence' with "s"); [done|]. iNext.
-  iIntros (𝓢' 𝓥') "(_ & _ & [%H𝓥' _])".
-  iMod (own_lat_auth_update with "H𝓥") as "[$ _]"; [done|].
-  iIntros "!>". rewrite (monPred_mono _ _ _ (cur_mono _ _ H𝓥')). iFrame "Post".
+  inv_base_step.
+  lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ _ _ |- _] =>
+    inversion X end.
+  destruct select (sc_fence_step _ _ _ _).
+  by destruct select (sc_fence_helper _ _ _ _).
 Qed.
 
 Lemma wp_sc_fence_acq_elim (P : vProp Σ) tid E Φ (SUB: ↑histN ⊆ E):
-  ▽{tid} P -∗ WP FenceSC @ tid; E {{ v, P -∗ Φ v }}
+  ▽{tid} P ⊢ WP FenceSC @ tid; E {{ v, P -∗ Φ v }}
   -∗ WP FenceSC @ tid; E {{ v, Φ v }}.
 Proof.
   constructor => ?. iIntros "AP" (V ->) "WP".
@@ -457,7 +445,7 @@ Proof.
   rewrite /= -!fill_base_nopro in He1', He2'. inversion He1'. clear He1'. subst.
   have Eq: e_ = FenceSC ∧ K = [] by apply fill_base_constructor; [right;right|].
   destruct Eq. subst e_ K; simpl.
-  have Ext': 𝓥' ⊑ 𝓥2. { by eapply nopro_lang.head_step_tview_sqsubseteq. }
+  have Ext': 𝓥' ⊑ 𝓥2. { by eapply nopro_lang.base_step_tview_sqsubseteq. }
   iIntros "!> !>". iMod "WP". iModIntro. iMod "WP" as "($ & WP & $)".
   iDestruct (wp_larger_view_post with "WP") as "WP".
   iModIntro. iApply (iwp_wand with "WP").
@@ -465,53 +453,146 @@ Proof.
   rewrite view_at_unfold_2.
   assert (𝓥Acq.(acq) ⊑ 𝓥3.(cur)); [|by iFrame].
   simpl in Ext3. rewrite H𝓥Acq -Ext3.
-  inv_head_step. inversion PStep.
-  inversion FSC. inversion SC. subst. simpl in *. solve_lat.
+  inv_base_step.
+  lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ _ _ |- _] =>
+    inversion X end.
+  destruct select (sc_fence_step _ _ _ _).
+  destruct select (sc_fence_helper _ _ _ _).
+  subst. apply lat_join_sqsubseteq_l.
 Qed.
 
-Global Instance elim_modal_wp_sc_fence_acq (P : vProp Σ) tid E Φ p:
-  ElimModal (↑histN ⊆ E) p true (▽{tid} P) True
-                            (WP FenceSC @ tid; E {{ Φ }})
-                            (WP FenceSC @ tid; E {{ v, P -∗ Φ v }})%I.
+
+Lemma wp_sc_fence_intro_acq (P : vProp Σ) tid E Φ (SUB: ↑histN ⊆ E):
+  ▽{tid} P ⊢
+  WP FenceSC @ tid; E {{ v, <sc> P -∗ Φ v }} -∗
+  WP FenceSC @ tid; E {{ v, Φ v }}.
 Proof.
-  rewrite /ElimModal bi.intuitionistically_if_elim /= => ?.
-  iIntros "[AP WP]". iSpecialize ("WP" with "[//]").
-  by iApply (wp_sc_fence_acq_elim with "AP WP").
+  constructor => ?.
+  rewrite acq_mod_eq /acq_mod_def /=.
+  iDestruct 1 as (𝓥Acq) "[F P]".
+  iIntros (V ->) "WP". rewrite wp_eq /wp_def /=. iIntros (𝓥 Ext) "H𝓥 #s".
+  iDestruct (own_lat_auth_max with "H𝓥 F") as %H𝓥Acq.
+  iSpecialize ("WP" $! 𝓥 Ext with "H𝓥 s").
+  rewrite !wp_unfold /wp_pre /=.
+  iIntros (σ1 _ κ κs n) "Hσ".
+  iMod ("WP" $! σ1 0%nat κ κs n with "Hσ") as "[$ WP]". iModIntro.
+  iIntros (e2 σ2 efs [K [e_ ?] [e_' 𝓥2] He1'%eq_sym He2'%eq_sym STEP]) "Hlc".
+  iMod ("WP" $! _ σ2 efs with "[%] [$]") as "WP". { by econstructor. }
+  rewrite /= -!fill_base_nopro in He1', He2'. inversion He1'. clear He1'. subst.
+  have Eq: e_ = FenceSC ∧ K = [] by apply fill_base_constructor; [right;right|].
+  destruct Eq. subst e_ K; simpl.
+  iIntros "!> !>". iMod "WP". iModIntro. iMod "WP" as "(Hσ & WP & $)".
+  iMod (hist_interp_sc_view _ _ SUB with "Hσ") as "[$ sc]".
+  iModIntro. iApply (iwp_wand with "WP").
+  iIntros ([v 𝓥3]) "($ & Post)".
+  iApply "Post". rewrite sc_mod_unseal /sc_mod_def /=.
+  iExists _. iFrame "sc". rewrite !view_at_unfold_2.
+  assert (𝓥Acq.(acq) ⊑ σ2.(sc)); [|by iFrame].
+  inv_base_step.
+  lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ _ _ |- _] =>
+    inversion X end.
+  destruct select (sc_fence_step _ _ _ _).
+  destruct select (sc_fence_helper _ _ _ _).
+  subst. rewrite H𝓥Acq. apply lat_join_sqsubseteq_l.
 Qed.
 
-Lemma wp_sc_acq_fence (P: vProp Σ) tid E:
-  ↑histN ⊆ E → {{{ ▽{tid} P }}} FenceSC @ tid; E {{{ RET #☠; P }}}.
+Lemma wp_sc_fence_intro (acq : bool) (P : vProp Σ) tid E Φ (SUB: ↑histN ⊆ E):
+  (if acq then ▽{tid} P else P) ⊢
+  WP FenceSC @ tid; E {{ v, <sc> P -∗ Φ v }} -∗
+  WP FenceSC @ tid; E {{ v, Φ v }}.
 Proof.
-  iIntros (SUB Φ). iStartProof (iProp _). iIntros (?) "P". iIntros (??) "Post".
-  iApply (wp_sc_fence_acq_elim _ _ _ Φ with "P"); [done|].
-  rewrite wp_eq /wp_def. iIntros (𝓥 ->) "H𝓥 s".
-  iApply iwp_fupd. iApply (iwp_sc_fence' with "s"); [done|]. iNext.
-  iIntros (𝓢' 𝓥') "(_ & _ & [%H𝓥' _])".
+  iIntros "P WP". destruct acq.
+  - iApply (wp_sc_fence_intro_acq with "P WP"). done.
+  - iApply (wp_acq_intro with "P"). iIntros "P".
+    iApply (wp_sc_fence_intro_acq with "P WP"). done.
+Qed.
+
+(* Can't revert rel mod after sending it to the postcondition. So choose
+whether to release it before sending it. *)
+Lemma wp_sc_fence_elim (rel : bool) (P : vProp Σ) tid E Φ (SUB: ↑histN ⊆ E):
+  <sc> P ⊢
+  WP FenceSC @ tid; E {{ v, (if rel then △{tid} P else P) -∗ Φ v }} -∗
+  WP FenceSC @ tid; E {{ v, Φ v }}.
+Proof.
+  constructor => ?.
+  rewrite sc_mod_unseal /sc_mod_def /=.
+  iDestruct 1 as (𝓢) "[sc P]".
+  iIntros (V ->) "WP". rewrite wp_eq /wp_def /=. iIntros (𝓥' Ext) "H𝓥 #s".
+  iSpecialize ("WP" $! 𝓥' Ext with "H𝓥 s").
+  rewrite !wp_unfold /wp_pre /=. iIntros (σ1 _ κ κs n) "Hσ".
+  iMod (hist_interp_sc_view_included _ _ _ SUB with "Hσ sc") as "[Hσ %H𝓢]".
+  iMod ("WP" $! σ1 0%nat κ κs n with "Hσ") as "[$ WP]". iModIntro.
+  iIntros (e2 σ2 efs [K [e_ ?] [e_' 𝓥2] He1'%eq_sym He2'%eq_sym STEP]) "Hlc".
+  iMod ("WP" $! _ σ2 efs with "[%] [$]") as "WP". { by econstructor. }
+  rewrite /= -!fill_base_nopro in He1', He2'. inversion He1'. clear He1'. subst.
+  have Eq: e_ = FenceSC ∧ K = [] by apply fill_base_constructor; [right;right|].
+  destruct Eq. subst e_ K; simpl.
+  have Ext': 𝓥' ⊑ 𝓥2. { by eapply nopro_lang.base_step_tview_sqsubseteq. }
+  iIntros "!> !>". iMod "WP". iModIntro. iMod "WP" as "($ & WP & $)".
+  iDestruct (wp_larger_view_post with "WP") as "WP".
+  iModIntro. iApply iwp_fupd. iApply (iwp_wand with "WP").
+  iIntros ([v 𝓥3]) "/= (%H𝓥23 & H𝓥3 & H)".
+  iMod (own_lat_auth_update_fork with "H𝓥3") as "[$ ?]".
+  iApply "H". iModIntro.
+  inv_base_step.
+  lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ _ _ |- _] =>
+    inversion X end.
+  destruct select (sc_fence_step _ _ _ _).
+  destruct select (sc_fence_helper _ _ _ _).
+  subst. destruct rel.
+  - rewrite rel_mod_eq /rel_mod_def /=.
+    iExists _. iFrame. rewrite !view_at_unfold_2.
+    assert (𝓢 ⊑ 𝓥3.(frel)); [|by iFrame].
+    rewrite H𝓢 -(tview_sqsubseteq_frel _ _ H𝓥23) /=.
+    apply lat_join_sqsubseteq_r.
+  - rewrite view_at_unfold_2.
+    assert (𝓢 ⊑ 𝓥3.(cur)); [|by iFrame].
+    rewrite H𝓢 -(tview_sqsubseteq_cur _ _ H𝓥23) /=.
+    apply lat_join_sqsubseteq_r.
+Qed.
+
+Lemma wp_sc_fence (acq rel : bool) P Q tid E (SUB : ↑histN ⊆ E) :
+  {{{ <sc> P ∗ (if acq then ▽{tid} Q else Q) }}}
+    FenceSC @ tid; E
+  {{{ RET #☠; (if rel then △{tid} P else P) ∗ <sc> Q }}}.
+Proof.
+  iIntros (Φ). iStartProof (iProp _).
+  iIntros (V') "[P Q]". iIntros (V ->) "Post". clear V'.
+  iApply (wp_sc_fence_intro acq _ _ _ Φ SUB with "Q").
+  iApply (wp_sc_fence_elim rel _ _ _ (λ _, _ -∗ _)%I SUB with "P").
+  rewrite wp_eq /wp_def /=.
+  iIntros (𝓥 HV𝓥) "H𝓥 #s". iApply iwp_fupd.
+  iApply (iwp_sc_fence' with "s"); [done|..].
+  iIntros "!>" (𝓢' 𝓥') "(#s' & #SC & [%H𝓥 _])".
   iMod (own_lat_auth_update with "H𝓥") as "[$ _]"; [done|].
-  iIntros "!>". rewrite (monPred_mono _ _ _ (cur_mono _ _ H𝓥')). iFrame "Post".
+  iModIntro.
+  have HV : V ⊑ 𝓥'.(cur). { destruct H𝓥. solve_lat. }
+  rewrite !(monPred_mono _ _ _ HV).
+  iIntros (??) "P". iIntros (??) "Q".
+  iApply "Post". iFrame.
 Qed.
 
 
 (** Pointer comparison *)
 Lemma wp_eq_loc tid E (l1 l2 : loc) q1 q2 P Φ (SUB: ↑histN ⊆ E):
-  (P -∗ ▷ l1 ↦{q1} ?) →
-  (P -∗ ▷ l2 ↦{q2} ?) →
-  (P -∗ ▷ Φ (#(bool_decide (l1 = l2)))) →
-  P -∗ WP #l1 = #l2 @ tid; E {{ Φ }}.
+  (P ⊢ ▷ l1 ↦{q1} ?) →
+  (P ⊢ ▷ l2 ↦{q2} ?) →
+  (P ⊢ ▷ Φ (#(bool_decide (l1 = l2)))) →
+  P ⊢ WP #l1 = #l2 @ tid; E {{ Φ }}.
 Proof.
   iIntros (Hl1 Hl2 Hpost). iStartProof (iProp _).
   iIntros (?) "HP". rewrite wp_eq /wp_def. iIntros (𝓥 ->) "H𝓥 _".
   destruct (bool_decide_reflect (l1 = l2)) as [->|].
-  - iApply wp_lift_pure_det_head_step_no_fork'; [done| | |].
+  - iApply wp_lift_pure_det_base_step_no_fork'; [done| | |].
     + repeat intro. eexists _, _, _, []; repeat constructor.
-    + intros. by inv_head_step; inv_bin_op_eval; inv_lit.
+    + intros. by inv_base_step; inv_bin_op_eval; inv_lit.
     + iPoseProof (Hpost with "HP") as "?".
       iIntros "!> _". iApply iwp_value. iFrame.
-  - iApply wp_lift_atomic_head_step_no_fork; subst=>//.
-    iIntros (σ1 ? κ κs ?) "Hσ1 !>". inv_head_step.
+  - iApply wp_lift_atomic_base_step_no_fork; subst=>//.
+    iIntros (σ1 ? κ κs ?) "Hσ1 !>". inv_base_step.
     iSplitR.
     { iPureIntro. eexists _, _, _, []. constructor; [|by simpl].
-      apply BinOpS, BinOpEqFalse. by constructor. }
+      apply BinOpS, BinOpEqFalse. constructor. unfold not. intros H. by inversion H. }
     (* We need to do a little gymnastics here to apply Hne now and strip away a
        ▷ but also have the ↦s. *)
     iAssert (((▷ ∃ q, l1 ↦{q} ?) ∧ (▷ ∃ q, l2 ↦{q} ?)
@@ -521,7 +602,7 @@ Proof.
       + iExists _. by iApply Hl2.
       + by iApply Hpost. }
     clear Hl1 Hl2. iNext. iIntros (e2 σ2 efs Hs) "_".
-    inv_head_step. iSplitR=>//. inv_bin_op_eval; inv_lit.
+    inv_base_step. iSplitR=>//. inv_bin_op_eval; inv_lit.
     iModIntro. iDestruct "HP" as "[_ [_ HP]]". iFrame.
 Qed.
 
@@ -544,7 +625,7 @@ Proof.
     iIntros (v) "HQ /=".
     rewrite cons_middle (assoc app) -(fmap_app _ _ [v]) //.
     iApply (IH _ _ with "Hl"). iIntros "* Hvl". rewrite -assoc.
-    iApply ("HΦ" $! (v:::vl)). iFrame.
+    iApply ("HΦ" $! (v:::_)). iFrame.
 Qed.
 
 Lemma wp_app_vec tid E f el (Ql : vec (val → vProp Σ) (length el)) Φ

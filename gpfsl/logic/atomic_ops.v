@@ -591,8 +591,7 @@ Proof.
   iApply (AtomicSeen_write _ _ _ _ _ q tx' with "[$SS $Pts SE $sV $HV]");
     [done..|].
   iIntros "!>" (t' V' V'') "(F & sV'' & SN' & SE & SY & Pts)".
-  iApply ("Post" $! t' V' V''). iFrame.
-  iExists tx'. iFrame "SE". iPureIntro.
+  iApply ("Post" $! t' V' V''). iFrame. iPureIntro.
   case (decide (tx' = t')) => [->|?].
   - rewrite lookup_insert. by eexists.
   - by rewrite lookup_insert_ne.
@@ -762,7 +761,7 @@ Lemma AtomicSeen_CASX_later
   (∀ t v, no_earlier_time ζ' t → fst <$> ζ !! t = Some v →
           ∃ vl : lit, v = #vl ∧ lit_comparable vr vl) →
   let Wv ζ : vProp := (if mo is SingleWriter then ⎡ at_writer γ ζ ⎤ else True)%I in
-  l sn⊒{γ} ζ' -∗
+  l sn⊒{γ} ζ' ⊢
   @{Vb} AtomicPtsToX l γ tx ζ mo -∗
   ⊒V -∗
   (if decide (AcqRel ⊑ ow) then True else △{tid} ⊒Vrel) -∗
@@ -1446,7 +1445,7 @@ Proof.
   iApply (AtomicSeen_CAS with "[$S $P $sV $HRel]"); [done..|].
   iIntros "!>" (b t' v' Vr V'' ζ'' ζn) "(F & sV'' & S' & P & CASE)".
   iApply "Post". iFrame.
-  rewrite AtomicPtsTo_CON_CAS. iFrame. iExists _. by iFrame.
+  rewrite AtomicPtsTo_CON_CAS. iFrame. done.
 Qed.
 
 Lemma AtomicSeen_CON_CAS_int

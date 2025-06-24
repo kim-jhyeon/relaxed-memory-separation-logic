@@ -10,7 +10,7 @@ version: "dev"
 synopsis: "A Coq formalization of the ORC11 semantics for weak memory"
 
 depends: [
-  "coq-stdpp" { (= "dev.2023-03-24.1.504d165a") | (= "dev") }
+  "coq-stdpp" { (= "dev.2024-06-17.2.2bcaf3c5") | (= "dev") }
 ]
 
 build: ["./make-package" "orc11" "-j%{jobs}%"]

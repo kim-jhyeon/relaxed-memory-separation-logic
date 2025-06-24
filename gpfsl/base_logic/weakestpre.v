@@ -20,19 +20,23 @@ Section base_prop.
 Context `{!noprolG Σ}.
 Implicit Type (Φ : val → vProp Σ).
 
-Lemma hist_head_step_seen e e' efs 𝓥 𝓥' σ σ' κs
+Lemma hist_base_step_seen e e' efs 𝓥 𝓥' σ σ' κs
   (IN: 𝓥 ∈ σ.(mem)) (WF: Wf σ):
-  nopro_lang.head_step (e at 𝓥)%E σ κs (e' at 𝓥')%E σ' efs →
+  nopro_lang.base_step (e at 𝓥)%E σ κs (e' at 𝓥')%E σ' efs →
   hist_ctx σ' -∗ seen 𝓥 ==∗
   hist_ctx σ' ∗ seen 𝓥' ∗ ([∗ list] ef ∈ efs, seen ef.(nopro_lang.expr_view)).
 Proof.
-  iIntros (STEP) "ctx #s". inv_head_step.
-  - iFrame "ctx #". destruct efs as [|?[]]; inversion BaseStep; subst=>//=.
+  iIntros (STEP) "ctx #s". inv_base_step.
+  - iFrame "ctx #".
+    rename select (base_step _ _ _ _ _ _) into BaseStep.
+    destruct efs as [|?[]]; inversion BaseStep; subst=>//=.
+    rename select (Forall _ _) into ForkViews.
     inversion ForkViews as [|? ? Eq1]. subst. rewrite -Eq1.
     by iDestruct (seen_mono _ _ (nopro_lang.forkView_subseteq _) with "s") as "$".
   - iDestruct "ctx" as (hF V Vc) "(MEM & HF & NA & AW & AR & SC & VT & WF)".
     iDestruct "WF" as %(WFs & HRel & IN' & LE).
     iMod (own_lat_auth_update_join _ V (𝓥'.(acq)) with "VT") as "[VT VTo]".
+    rename select (lbl_machine_step _ _ _ _ _ _ _ _ _) into PStep.
     have INV' := machine_step_closed_tview _ _ _ _ _ _ _ _ _ PStep
                     (global_wf_mem _ WF) IN (global_wf_sc _ WF).
     iDestruct (seen_own_join with "VTo") as "$".
@@ -41,16 +45,16 @@ Proof.
     apply join_closed_view; [done|by apply INV'].
 Qed.
 
-Lemma hist_interp_head_step_seen
+Lemma hist_interp_base_step_seen
   e e' efs 𝓥 𝓥' σ σ' κs E
   (IN: 𝓥 ∈ σ.(mem)) (WF: Wf σ) (SUB: ↑histN ⊆ E) :
-  nopro_lang.head_step (e at 𝓥)%E σ κs (e' at 𝓥')%E σ' efs →
+  nopro_lang.base_step (e at 𝓥)%E σ κs (e' at 𝓥')%E σ' efs →
   hist_interp σ' -∗ seen 𝓥 ={E}=∗
   hist_interp σ' ∗ seen 𝓥' ∗ ([∗ list] ef ∈ efs, seen ef.(nopro_lang.expr_view)).
 Proof.
   iIntros (STEP) "Hσ' Hs".
   iMod (hist_interp_open _ _ SUB with "Hσ'") as "[Hσ' HClose]".
-  iMod (hist_head_step_seen _ _ _ _ _ _ _ _ IN WF STEP with "Hσ' Hs")
+  iMod (hist_base_step_seen _ _ _ _ _ _ _ _ IN WF STEP with "Hσ' Hs")
     as "(Hσ' & $ & $)".
   by iMod ("HClose" with "Hσ'") as "$".
 Qed.
@@ -70,7 +74,7 @@ Proof.
   iModIntro. iSpecialize ("IH" $! _ _ with "WP").
   iApply (wp_wand with "IH"); [done..|]. iIntros (?) "(% & $)". iPureIntro.
   etrans.
-  + apply (nopro_lang.head_step_tview_sqsubseteq _ _ _ _ _ _ _ _ STEP). + done.
+  + apply (nopro_lang.base_step_tview_sqsubseteq _ _ _ _ _ _ _ _ STEP). + done.
 Qed.
 
 Lemma wp_larger_view_post_inv E e (Φ: nopro_lang.val → iProp Σ) 𝓥 :
@@ -90,7 +94,7 @@ Proof.
   iApply "IH". iApply (wp_wand with "WP").
   iIntros (?) "HV". iIntros (Le). iApply "HV". iPureIntro.
   etrans; last exact Le.
-  by apply (nopro_lang.head_step_tview_sqsubseteq _ _ _ _ _ _ _ _ STEP).
+  by apply (nopro_lang.base_step_tview_sqsubseteq _ _ _ _ _ _ _ _ STEP).
 Qed.
 
 Lemma wp_seen_post E e (Φ: nopro_lang.val → iProp Σ) 𝓥 (SUB: ↑histN ⊆ E) :
@@ -108,7 +112,7 @@ Proof.
   iMod ("WP" $! e' σ' efs with "[%] [$]") as "WP". { by econstructor. }
   iIntros "!> !>". iMod "WP". iModIntro. iMod "WP" as "(Hσ' & WP & $)".
   rewrite /= -!fill_base_nopro in He1', He2'. inversion He1'. subst.
-  iMod (hist_interp_head_step_seen _ _ _ _ _ _ _ _ _ INV WFm SUB STEP with "Hσ' Hs")
+  iMod (hist_interp_base_step_seen _ _ _ _ _ _ _ _ _ INV WFm SUB STEP with "Hσ' Hs")
     as "($ & #Hs' & _)".
   by iApply "IH".
 Qed.
@@ -129,7 +133,7 @@ Proof.
   iMod ("WP" $! e' σ' efs with "[%] [$]") as "WP". { by econstructor. }
   iIntros "!> !>". iMod "WP". iModIntro. iMod "WP" as "(Hσ' & WP & $)".
   rewrite /= -!fill_base_nopro in He1', He2'. inversion He1'. subst.
-  iMod (hist_interp_head_step_seen _ _ _ _ _ _ _ _ _ INV WFm SUB STEP with "Hσ' Hs")
+  iMod (hist_interp_base_step_seen _ _ _ _ _ _ _ _ _ INV WFm SUB STEP with "Hσ' Hs")
     as "($ & #Hs' & _)".
   by iApply ("IH" with "Hs' WP").
 Qed.

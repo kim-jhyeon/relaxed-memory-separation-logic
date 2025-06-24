@@ -74,6 +74,9 @@ Notation "'casᵃᶜ(' l , e1 , e2 )" := (CAS l%E e1%E e2%E Relaxed AcqRel Relax
 Notation "'casʳᵃ(' l , e1 , e2 )" := (CAS l%E e1%E e2%E Relaxed AcqRel AcqRel)
   (at level 80, format "casʳᵃ( l ,  e1 ,  e2 )") : expr_scope.
 
+Notation "'tag' e" := (UnOp LoadTagOp e%E) (at level 11) : expr_scope.
+Notation "'untag' e" := (BinOp TagOp e%E (#0)%E) (at level 11) : expr_scope.
+
 Notation "e1 + e2" := (BinOp PlusOp e1%E e2%E)
   (at level 50, left associativity) : expr_scope.
 Notation "e1 - e2" := (BinOp MinusOp e1%E e2%E)
@@ -96,6 +99,7 @@ Notation "e1 = e2" := (BinOp EqOp e1%E e2%E)
   (at level 70) : expr_scope.
 Notation "e1 +ₗ e2" := (BinOp OffsetOp e1%E e2%E)
   (at level 50, left associativity) : expr_scope.
+Notation "e1 `tag` e2" := (BinOp TagOp e1%E e2%E) (at level 12) : expr_scope.
 
 Notation "'rec:' f xl := e" := (Rec f%binder xl%binder e%E)
   (at level 102, f, xl at level 1, e at level 200) : expr_scope.

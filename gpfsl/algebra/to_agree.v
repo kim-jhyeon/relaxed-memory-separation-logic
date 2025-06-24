@@ -162,7 +162,7 @@ Proof.
   have ?: ✓ (to_agreeM m ⋅ to_agreeM {[k := a]}).
   { rewrite -to_agreeM_insert //. apply to_agreeM_valid. }
   rewrite to_agreeM_insert //. apply local_update_valid.
-  intros _ _ [<-%to_agreeM_agree|INCL%to_agreeM_included].
+  intros _ _ [<-%to_agreeM_agree|INCL%to_agreeM_included]%Some_included_1.
   - rewrite to_agreeM_insert //. by apply agreeM_local_update_retain.
   - rewrite to_agreeM_insert.
     + by apply agreeM_local_update_retain.
@@ -184,9 +184,9 @@ Lemma agreeM_local_update_fork (m m' m0 : agreeMR) :
   (m, m0) ~l~> (m, m').
 Proof.
   intros INCL0 INCL VALID.
-  destruct INCL0 as [? Eq0]. destruct INCL as [? Eq'].
+  destruct INCL0 as [m0' Eq0]. destruct INCL as [? Eq'].
   apply local_update_unital_discrete => z Valid Eq. split; [done|].
-  rewrite Eq Eq0. rewrite -cmra_assoc (cmra_comm x z) cmra_assoc -Eq.
+  rewrite Eq Eq0. rewrite -cmra_assoc (cmra_comm m0' z) cmra_assoc -Eq.
   symmetry. apply agreeM_absorb. rewrite Eq' Eq0.
   etrans; last apply cmra_included_l. apply cmra_included_r.
 Qed.

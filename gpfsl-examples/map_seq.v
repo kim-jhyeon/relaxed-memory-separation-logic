@@ -8,25 +8,21 @@ Definition pos_add_nat (p : positive) (n : nat) : positive :=
 Infix "+p" := pos_add_nat (at level 50, left associativity).
 
 Lemma pos_add_0_r p : p +p 0 = p.
-Proof. unfold pos_add_nat. by rewrite Nat.add_0_r, Pos2Nat.id. Qed.
+Proof. unfold pos_add_nat. lia. Qed.
 
 Lemma pos_add_succ_r p i : (p +p S i) = (Pos.succ p +p i).
-Proof. unfold pos_add_nat. f_equal. rewrite Pos2Nat.inj_succ. lia. Qed.
+Proof. unfold pos_add_nat. lia. Qed.
 
 Lemma pos_add_assoc p i j : (p +p (i + j)) = (p +p i +p j).
-Proof. unfold pos_add_nat. f_equal. lia. Qed.
+Proof. unfold pos_add_nat. lia. Qed.
 
 Lemma pos_add_succ_r_2 p i : (p +p S i) = Pos.succ (p +p i).
 Proof.
-  rewrite <-Nat.add_1_r, pos_add_assoc. unfold pos_add_nat at 1.
-  rewrite Nat2Pos.inj_add; lia.
+  rewrite <-Nat.add_1_r, pos_add_assoc. unfold pos_add_nat at 1. lia.
 Qed.
 
 Global Instance pos_add_nat_inj p : Inj (=) (=) (pos_add_nat p).
-Proof.
-  intros i j. unfold pos_add_nat.
-  rewrite Nat2Pos.inj_iff; [|lia..]. lia.
-Qed.
+Proof. intros i j. unfold pos_add_nat. lia. Qed.
 
 (* TODO upstream *)
 (* This should imply maq_seq_cons and map_seq_snoc. *)
@@ -75,8 +71,7 @@ Section map_seqP.
     { by rewrite pos_add_0_r, lookup_insert. }
     rewrite lookup_insert_ne.
     - by rewrite (IH (Pos.succ start)), pos_add_succ_r.
-    - clear. unfold pos_add_nat. rewrite Nat2Pos.inj_add; [|lia..].
-      rewrite Pos2Nat.id. lia.
+    - clear. unfold pos_add_nat. lia.
   Qed.
   Lemma lookup_map_seqP_Some start xs i x :
     map_seqP (M:=M A) start xs !! i = Some x ↔
@@ -86,7 +81,7 @@ Section map_seqP.
     { rewrite (lookup_map_seqP_Some_inv start).
       replace (start +p (Pos.to_nat i - Pos.to_nat start)) with i.
       - naive_solver.
-      - unfold pos_add_nat. rewrite Nat.add_comm, Nat.sub_add; [by rewrite Pos2Nat.id|lia]. }
+      - unfold pos_add_nat. lia. }
     split; [|naive_solver]. intros Hi; destruct Hsi.
     revert start i Hi. induction xs as [|x' xs IH]; intros start i; simpl.
     { by rewrite lookup_empty. }
@@ -100,12 +95,7 @@ Section map_seqP.
     trans (¬start ≤ i ∨ ¬is_Some (xs !! (Pos.to_nat i - Pos.to_nat start)%nat)).
     - rewrite eq_None_not_Some, <-not_and_l. unfold is_Some.
       setoid_rewrite lookup_map_seqP_Some. naive_solver.
-    - rewrite lookup_lt_is_Some. unfold pos_add_nat.
-      rewrite Nat.nlt_ge, <-Pos.lt_nle.
-      destruct (length xs).
-      + rewrite Nat.add_0_r, Pos2Nat.id. lia.
-      + rewrite Nat2Pos.inj_add; [|lia..].
-        rewrite Pos2Nat.id, Pos2Nat.inj_le, Pos2Nat.inj_add, Nat2Pos.id; lia.
+    - rewrite lookup_lt_is_Some. unfold pos_add_nat. lia.
   Qed.
 
   Lemma lookup_map_seqP_last_idx start xs x i :
@@ -117,10 +107,7 @@ Section map_seqP.
     destruct Eqi1 as [Lt1|Lei1].
     - lia.
     - apply Pos.le_antisym; [|done]. clear Lei1.
-      apply lookup_lt_Some, Nat.lt_sub_lt_add_l, Nat.le_succ_l in Eqi.
-      unfold pos_add_nat. apply Pos2Nat.inj_le.
-      rewrite Nat2Pos.id; [|lia].
-      by rewrite Pos.add_1_r, Pos2Nat.inj_succ.
+      apply lookup_lt_Some in Eqi. unfold pos_add_nat. lia.
   Qed.
 
   Lemma lookup_map_seqP_last_idx' start xs x i :
@@ -133,9 +120,7 @@ Section map_seqP.
     assert (LeL: (1 ≤ length xs)%nat).
     { apply lookup_map_seqP_Some in Eq1 as [? Eq1].
       apply lookup_lt_Some in Eq1. lia. }
-    revert Eqi. unfold pos_add_nat.
-    rewrite Nat2Pos.inj_add; [|lia|lia].
-    rewrite Pos2Nat.id. lia.
+    revert Eqi. unfold pos_add_nat. lia.
   Qed.
 
   Lemma lookup_map_seqP_last start xs x i :
@@ -158,8 +143,7 @@ Section map_seqP.
   Proof.
     apply map_disjoint_spec; intros i x1 x2. rewrite !lookup_map_seqP_Some.
     unfold pos_add_nat.
-    intros [Le1 Lt1%lookup_lt_Some] [Le2%Pos2Nat.inj_le Lt2%lookup_lt_Some].
-    revert Le2 Lt2. rewrite Nat2Pos.id; lia.
+    intros [Le1 Lt1%lookup_lt_Some] [Le2%Pos2Nat.inj_le Lt2%lookup_lt_Some]. lia.
   Qed.
   Lemma map_seqP_app start xs1 xs2 :
     map_seqP start (xs1 ++ xs2)

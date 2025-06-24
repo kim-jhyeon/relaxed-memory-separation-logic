@@ -101,10 +101,10 @@ Fixpoint is_closed (X : list string) (e : expr) : bool :=
 
 Lemma is_closed_correct X e : is_closed X e → base.is_closed X (to_expr e).
 Proof.
-  revert e X. fix FIX 1; destruct e =>/=;
+  revert e X. fix FIX 1; intros [] =>/=;
   try naive_solver eauto using is_closed_of_val, is_closed_weaken_nil.
-  - induction el=>/=; naive_solver.
-  - induction el=>/=; naive_solver.
+  - rename select (list expr) into el. induction el=>/=; naive_solver.
+  - rename select (list expr) into el. induction el=>/=; naive_solver.
 Qed.
 
 (* We define [to_val (ClosedExpr _)] to be [None] since [ClosedExpr]
@@ -156,10 +156,10 @@ Fixpoint subst (x : string) (es : expr) (e : expr)  : expr :=
 Lemma to_expr_subst x er e :
   to_expr (subst x er e) = base.subst x (to_expr er) (to_expr e).
 Proof.
-  revert e x er. fix FIX 1; destruct e=> /= ? er; repeat case_bool_decide;
+  revert e x er. fix FIX 1; intros [] => /= ? er; repeat case_bool_decide;
     f_equal; auto using is_closed_nil_subst, is_closed_of_val, eq_sym.
-  - induction el=>//=. f_equal; auto.
-  - induction el=>//=. f_equal; auto.
+  - rename select (list expr) into el. induction el=>//=. f_equal; auto.
+  - rename select (list expr) into el. induction el=>//=. f_equal; auto.
 Qed.
 
 Definition is_atomic (e : expr) :=
@@ -276,17 +276,17 @@ Ltac reshape_expr e tac :=
   end
   in go (@nil ectx_item) e.
 
-Ltac inv_head_step :=
+Ltac inv_base_step :=
   repeat match goal with
   | _ => progress simplify_map_eq/= (* simplify memory stuff *)
   | H : to_val _ = Some _ |- _ => apply of_to_val in H
   | H : _ = of_val ?v |- _ =>
      is_var v; destruct v; first[discriminate H|injection H as H]
-  | H : head_step _ _ ?e _ _ _ |- _ =>
+  | H : base_step _ _ ?e _ _ _ |- _ =>
      try (is_var e; fail 1); (* inversion yields many goals if [e] is a variable
      and can thus better be avoided. *)
      inversion H ; subst; clear H
-  | H : nopro_lang.head_step ?e _ _ _ _ _ |- _ =>
+  | H : nopro_lang.base_step ?e _ _ _ _ _ |- _ =>
      try (is_var e; fail 1);
      inversion H ; subst; clear H
   | H : _ <$> _ = [] |- _ => apply fmap_nil_inv in H; subst

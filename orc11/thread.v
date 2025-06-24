@@ -193,7 +193,7 @@ Section Thread.
       let acq' := 𝓥.(acq) ⊔ cur' in
       mkTView 𝓥.(rel) 𝓥.(frel) cur' acq' _ _ _ _.
     Next Obligation.
-      intros. apply bool_decide_pack. pose proof (rel_dom 𝓥).
+      intros cur' acq'. apply bool_decide_pack. pose proof (rel_dom 𝓥).
       rewrite /cur' /add_aread_id. etrans; [done|].
       move => l' /elem_of_dom [[????] ?]. apply/elem_of_dom.
       case: (decide (l' = l)) => ?.
@@ -224,7 +224,7 @@ Section Thread.
       let acq' := 𝓥.(acq) ⊔ cur' in
       mkTView 𝓥.(rel) 𝓥.(frel) cur' acq' _ _ _ _.
     Next Obligation.
-      intros. apply bool_decide_pack. pose proof (rel_dom 𝓥).
+      intros cur' acq'. apply bool_decide_pack. pose proof (rel_dom 𝓥).
       rewrite /cur' /add_aread_id. etrans; [done|].
       move => l' /elem_of_dom [[????] ?]. apply/elem_of_dom.
       case: (decide (l' = l)) => ?.
@@ -624,7 +624,7 @@ Section props.
     have EqCf2 := memory_addins_eq _ _ _ WRITE.
     destruct HL as [EqCf1 HL]. rewrite -EQLOC EqCf1 /= in EqCf2.
     exists (<[mto 𝑚:=mbase 𝑚]> Cf1).
-    split; [done|]. inversion DRFR. inversion DRFP; subst.
+    split; [done|]. inversion DRFR as [ReadNA AllW WriteNA]. inversion DRFP; subst.
     case_decide; subst; split.
     - by apply add_awrite_id_mono.
     - rewrite cell_cut_insert; [done|]. by apply strict_include in NEWT.
@@ -715,7 +715,7 @@ Section memory_lblock.
     ∀ i : Z, (¬ l.2 ≤ i < l.2 + Z.of_nat n)%Z → M2 !!c (l.1, i) = M1 !!c (l.1, i).
   Proof.
     move => n' NIn.
-    inversion ALLOC. symmetry.
+    inversion ALLOC as [LEN AMES ADD ALLOC']. symmetry.
     eapply mem_list_addins_old; first exact ADD.
     move => 𝑚 /elem_of_list_lookup [n1 Eq1].
     have Lt := lookup_lt_Some _ _ _ Eq1. rewrite LEN in Lt.
@@ -732,7 +732,7 @@ Section memory_lblock.
     (ALLOC: memory_alloc n l 𝑚s M1 M2) :
     ∀ l', l'.1 ≠ l.1 → M2 !!c l' = M1 !!c l'.
   Proof.
-    move => l' NEq. inversion ALLOC. symmetry.
+    move => l' NEq. inversion ALLOC as [LEN AMES ADD ALLOC']. symmetry.
     eapply mem_list_addins_old; first exact ADD.
     move => 𝑚 /elem_of_list_lookup [n1 Eq1].
     have Lt := lookup_lt_Some _ _ _ Eq1. rewrite LEN in Lt.

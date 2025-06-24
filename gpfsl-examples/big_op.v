@@ -49,12 +49,12 @@ Section big_op_map.
       ∀ x', Ψ i x' -∗
       [∗ map] k↦y ∈ <[i := x']> m, Ψ k y.
   Proof.
-    intros. rewrite big_sepM_delete //. apply sep_mono_r, forall_intro=> Ψ.
+    intros. rewrite big_sepM_delete //. apply entails_wand, sep_mono_r, forall_intro=> Ψ.
     apply wand_intro_r, forall_intro=> x'.
     apply bi.wand_intro_l.
     rewrite (big_sepM_delete Ψ (<[i:=x']>m) i x'); last by rewrite lookup_insert.
     apply sep_mono_r. rewrite delete_insert_delete.
-    eapply wand_apply; [apply big_sepM_impl|apply sep_mono_r].
+    eapply wand_apply; [apply wand_entails, big_sepM_impl|apply sep_mono_r].
     f_equiv; f_equiv=> k; f_equiv=> y.
     rewrite impl_curry -pure_and lookup_delete_Some.
     do 2 f_equiv. intros ?; naive_solver.

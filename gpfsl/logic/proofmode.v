@@ -29,6 +29,31 @@ Proof.
   iIntros "!> _". by iApply ("H" with "[//] [$]").
 Qed.
 
+Lemma tac_wp_pure_credit `{!noprolG Σ} K Δ Δ' tid E j e1 e2 φ n Φ :
+  (∀ 𝓥, PureExec φ n (e1 at 𝓥) (e2 at 𝓥)) →
+  φ →
+  MaybeIntoLaterNEnvs n Δ Δ' →
+  match envs_app false (Esnoc Enil j (⎡£ n⎤)) Δ' with
+  | Some Δ'' =>
+     envs_entails Δ'' (WP fill K e2 @ tid; E {{ Φ }})
+  | None => False
+  end →
+  envs_entails Δ (WP fill K e1 @ tid; E {{ Φ }}).
+Proof.
+  rewrite envs_entails_unseal=> Hexec ?? HΔ''. rewrite into_laterN_env_sound /=.
+  destruct (envs_app _ _ _) as [Δ''|] eqn:HΔ'; [ | contradiction ].
+  rewrite envs_app_sound //; simpl. rewrite right_id.
+  rewrite HΔ'' wp_eq /wp_def. iStartProof (iProp _).
+  iIntros "% /= H" (𝓥 ?) "? #?".
+  rewrite monPred_at_wand /=. iSpecialize ("H" $! i with "[//]").
+  iApply (wp_pure_step_later _ _ (mkExpr (fill K e1) _) (mkExpr (fill K e2) _) φ);
+    [|done|].
+  { rewrite !fill_base_nopro. intros ?.
+    by apply (pure_step_nsteps_ctx (@ectxi_language.fill nopro_ectxi_lang K)),
+             Hexec. }
+  iIntros "!> Hcred". by iApply ("H" with "Hcred [//] [$]").
+Qed.
+
 Lemma tac_wp_value `{!noprolG Σ} Δ tid E Φ e v :
   IntoVal e v →
   envs_entails Δ (Φ v) → envs_entails Δ (WP e @ tid; E {{ Φ }}).
@@ -52,6 +77,26 @@ Tactic Notation "wp_pure" open_constr(efoc) :=
     |tc_solve                       (* IntoLaters *)
     |wp_finish                      (* new goal *)])
    || fail "wp_pure: cannot find" efoc "in" e "or" efoc "is not a reduct"
+  | _ => fail "wp_pure: not a 'wp'"
+  end.
+
+Tactic Notation "wp_pure" open_constr(efoc) "credit:" constr(H) :=
+  iStartProof;
+  let Htmp := iFresh in
+  let finish _ :=
+    pm_reduce;
+    (iDestructHyp Htmp as H || fail 2 "wp_pure:" H "is not fresh");
+    wp_finish
+    in
+  lazymatch goal with
+  | |- envs_entails _ (wp ?tid ?E ?e ?Q) => reshape_expr e ltac:(fun K e' =>
+    unify e' efoc;
+    eapply (tac_wp_pure_credit K _ _ _ _ Htmp);
+    [tc_solve                       (* PureExec *)
+    |try done                       (* The pure condition for PureExec *)
+    |tc_solve                       (* IntoLaters *)
+    |finish ()                      (* new goal *)])
+   || fail "wp_pure: cannot find" efoc "in" e "or" efoc "is not a redex"
   | _ => fail "wp_pure: not a 'wp'"
   end.
 
@@ -133,7 +178,7 @@ Lemma tac_wp_alloc K Δ Δ' E j0 j1 j2 (n : Z) Φ tid :
   envs_entails Δ (WP fill K (Alloc #n) @ tid; E {{ Φ }}).
 Proof.
   rewrite envs_entails_unseal=> ??? HΔ. rewrite -wp_bind; [|done].
-  eapply wand_apply; first exact:wp_alloc.
+  eapply wand_apply; first by apply wand_entails, wp_alloc.
   rewrite -persistent_and_sep. apply and_intro; first by auto.
   rewrite into_laterN_env_sound; apply later_mono, forall_intro=> l.
   destruct (HΔ l (Z.to_nat n)) as (Δ''&?&HΔ'); [rewrite Z2Nat.id //; lia|].

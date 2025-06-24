@@ -44,7 +44,7 @@ Proof. intros ??. eauto. Qed.
 Lemma monPred_in_intro_incl `{BiAffine PROP} P i' :
   P -∗ ⊒i' -∗ ∃ i, ⊒i ∧ ⌜i' ⊑ i⌝ ∧ ⎡ P i ⎤.
 Proof.
-  apply bi.wand_intro_r. iIntros "P".
+  apply bi.entails_wand, bi.wand_intro_r. iIntros "P".
   iDestruct (monPred_in_intro with "P") as (i) "(V & P & %)". eauto.
 Qed.
 

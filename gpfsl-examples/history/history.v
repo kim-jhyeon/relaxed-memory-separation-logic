@@ -89,7 +89,8 @@ Lemma hb_xo_add E eV
     (HB_XO : hb_ord E (seq 0 (length E))) :
   hb_ord (E ++ [eV]) (seq 0 (length (E ++ [eV]))).
 Proof.
-  unfold hb_ord. rewrite app_length seq_app /=. intros.
+  unfold hb_ord. rewrite app_length seq_app /=.
+  intros i1 i2 e1 e2 eV2 ORD_i1 ORD_i2 EV2 IN_LVIEW.
   case (decide (i1 = length (seq 0 (length E)))) as [->|NE1];
     [apply lookup_last_Some_2 in ORD_i1 as ->
     |rewrite lookup_app_1_ne in ORD_i1; [|done]; apply lookup_lt_Some in ORD_i1 as LT1;
@@ -113,11 +114,12 @@ Lemma sublist_lookup {A} (ls1 ls2 : list A) i1 x
     (LOOKUP : ls1 !! i1 = Some x) :
   ∃ i2, ls2 !! i2 = Some x.
 Proof.
-  revert i1 LOOKUP. induction SUB; intros; simplify_list_eq.
+  revert i1 LOOKUP. induction SUB as [|???? IHSUB |???? IHSUB];
+    intros i1 ?; simplify_list_eq.
   - case Ei1: i1 => [|i1']; simplify_list_eq.
     + by exists O.
-    + specialize (IHSUB _ LOOKUP) as [i2']. by exists (S i2').
-  - specialize (IHSUB _ LOOKUP) as [i2']. by exists (S i2').
+    + specialize (IHSUB i1') as [i2']; [done|by exists (S i2')].
+  - specialize (IHSUB i1) as [i2']; [done|by exists (S i2')].
 Qed.
 
 Lemma hb_ord_cons_inv E e eV ord
@@ -129,7 +131,7 @@ Proof.
   split; red; last first.
   { rewrite Forall_lookup. intros i e' E' IN_LVIEW.
     exploit (HB_ORD (S i) O e' e); [done..|lia]. }
-  unfold hb_ord in *. intros.
+  unfold hb_ord in *. intros i1 i2 e1 e2. intros.
   case (decide (i1 = O)) as [->|?]; first lia.
   case (decide (i2 = O)) as [->|?]; simplify_list_eq.
   - exploit (HB_ORD (S i1) (S O) e1 e2); [done..|lia].
@@ -142,24 +144,26 @@ Lemma sublist_hb_ord_mono E ord1 ord2
     (HB_ORD2 : hb_ord E ord2) :
   hb_ord E ord1.
 Proof.
-  induction SUB as [|e'|e'].
+  induction SUB as [|e' ?? SUB IH|e' ??? IH].
   - done.
   - (* Invert [hb_ord E (x :: l2)] to get relation between [x] and [l2], and
     [hb_ord E l2], which implies [hb_ord E l1] by IH. Then add [x]. *)
-    inv EVs. destruct H1 as [eV' EV']. rename H2 into EVs'.
+    inversion EVs as [|?? [eV' EV'] EVs'].
     specialize (hb_ord_cons_inv _ _ _ _ EV' HB_ORD2); i; des.
+    rename select (hb_ord E _) into HB_ORD'.
+    rename select (Forall (λ _, _ ∉ _) _) into NO_REV_HB.
     rewrite ->Forall_lookup in NO_REV_HB.
-    specialize (IHSUB EVs' HB_ORD').
-    unfold hb_ord in IHSUB |- *. intros.
+    specialize (IH EVs' HB_ORD').
+    unfold hb_ord in IH |- *. intros i1 i2 e1 e2 eV2 ORD_i1 ORD_i2 EV2. intros.
     case Ei1: i1 => [|i1']; first lia.
     case Ei2: i2 => [|i2']; simplify_list_eq.
     + rewrite EV' in EV2. simplify_eq.
       specialize (sublist_lookup _ _ _ _ SUB ORD_i1). i; des.
       by exploit NO_REV_HB.
-    + exploit (IHSUB i1' i2' e1 e2); simplify_list_eq; [done..|lia].
-  - inv EVs. destruct H1 as [eV' EV']. rename H2 into EVs'.
+    + exploit (IH i1' i2' e1 e2); simplify_list_eq; [done..|lia].
+  - inversion EVs as [|?? [eV' EV'] EVs'].
     specialize (hb_ord_cons_inv _ _ _ _ EV' HB_ORD2); i; des.
-    specialize (IHSUB EVs' HB_ORD'). done.
+    by apply (IH EVs').
 Qed.
 
 End history.

@@ -23,12 +23,12 @@ Section Wellformedness.
   Lemma alloc_step_mem_wf 𝓥1 M1 l n 𝑚s 𝓥2 M2
     (ALLOC: alloc_step 𝓥1 M1 l n 𝑚s 𝓥2 M2) (WF: Wf M1) :
     Wf M2.
-  Proof. inversion ALLOC. inversion MEMALL. by eapply wf_mem_list_addins. Qed.
+  Proof. inversion ALLOC as [?? MEMALL]. inversion MEMALL. by eapply wf_mem_list_addins. Qed.
 
   Lemma dealloc_step_mem_wf 𝓥1 M1 l n 𝑚s 𝓥2 M2
     (DEALLOC: dealloc_step 𝓥1 M1 l n 𝑚s 𝓥2 M2) (WF: Wf M1) :
     Wf M2.
-  Proof. inversion DEALLOC. inversion MEMALL. by eapply wf_mem_list_addins. Qed.
+  Proof. inversion DEALLOC as [??? MEMALL]. inversion MEMALL. by eapply wf_mem_list_addins. Qed.
 
   Lemma write_step_mem_wf 𝓥1 M1 𝑚 o V 𝓥2 M2
     (WRITE: write_step 𝓥1 M1 𝑚 o V 𝓥2 M2) (WF: Wf M1):
@@ -63,7 +63,7 @@ Section Wellformedness.
     (ALLOC: alloc_step 𝓥1 M1 l n 𝑚s 𝓥2 M2)
     (CLOSED: 𝓥1 ∈ M1) : 𝓥2 ∈ M2.
   Proof.
-    inversion ALLOC. inversion MEMALL.
+    inversion ALLOC as [?? MEMALL]. inversion MEMALL as [? AMES].
     eapply alloc_helper_mem_closed_tview; eauto. by apply AMES.
   Qed.
 
@@ -71,7 +71,7 @@ Section Wellformedness.
     (DEALLOC: dealloc_step 𝓥1 M1 l n 𝑚s 𝓥2 M2)
     (CLOSED: 𝓥1 ∈ M1) : 𝓥2 ∈ M2.
   Proof.
-    inversion DEALLOC. inversion MEMALL.
+    inversion DEALLOC as [??? MEMALL]. inversion MEMALL as [? DMES].
     eapply alloc_helper_mem_closed_tview; eauto. by apply DMES.
   Qed.
 
@@ -109,7 +109,7 @@ Section Wellformedness.
     (ALLOC: alloc_step 𝓥1 M1 l n 𝑚s 𝓥2 M2)
     (CLOSED: V ∈ M1) : V ∈ M2.
   Proof.
-    inversion ALLOC. inversion MEMALL.
+    inversion ALLOC as [?? MEMALL]. inversion MEMALL.
     eapply closed_view_list_addins_mono; eauto.
   Qed.
 
@@ -117,7 +117,7 @@ Section Wellformedness.
     (DEALLOC: dealloc_step 𝓥1 M1 l n 𝑚s 𝓥2 M2)
     (CLOSED: V ∈ M1) : V ∈ M2.
   Proof.
-    inversion DEALLOC. inversion MEMALL.
+    inversion DEALLOC as [??? MEMALL]. inversion MEMALL.
     eapply closed_view_list_addins_mono; eauto.
   Qed.
 
@@ -240,7 +240,7 @@ Section Wellformedness.
     (ALLOC: alloc_step 𝓥1 M1 l n 𝑚s 𝓥2 M2) (CLOSED: 𝓝 ∈ M1):
     alloc_new_na 𝓝 𝑚s ∈ M2.
   Proof.
-    inversion ALLOC. inversion MEMALL.
+    inversion ALLOC as [?? MEMALL]. inversion MEMALL.
     eapply closed_na_view_list_addins; eauto.
   Qed.
 
@@ -248,14 +248,14 @@ Section Wellformedness.
     (DEALLOC: dealloc_step 𝓥1 M1 l n 𝑚s 𝓥2 M2) (CLOSED: 𝓝1 ∈ M1) :
     alloc_new_na 𝓝1 𝑚s ∈ M2.
   Proof.
-    inversion DEALLOC. inversion MEMALL.
+    inversion DEALLOC as [??? MEMALL]. inversion MEMALL.
     eapply closed_na_view_list_addins; eauto.
   Qed.
 
   Lemma read_step_closed_na M1 tr l o 𝓝1 𝓝2
     (DRF: drf_post_read l o tr 𝓝1 𝓝2) (CLOSED: 𝓝1 ∈ M1): 𝓝2 ∈ M1.
   Proof.
-    inversion DRF. case_decide; destruct POST; subst.
+    inversion DRF as [? POST]. case_decide; destruct POST; subst.
     - by apply add_aread_id_memory. - by apply add_nread_id_memory.
   Qed.
 
@@ -271,10 +271,11 @@ Section Wellformedness.
     (CLOSED: σ1.(na) ∈ σ1.(mem)) (WF: Wf σ1.(mem)):
     σ2.(na) ∈ σ2.(mem).
   Proof.
-    inversion DRF; subst; inversion STEP; subst; [..|done|done|done]; clear DRF STEP.
+    inversion DRF as [| |??????? DRF' | | |];
+      subst; inversion STEP; subst; [..|done|done|done]; clear DRF STEP.
     - by eapply write_step_closed_na.
     - by eapply read_step_closed_na.
-    - inversion DRF0. destruct POST as [POST1 POST2].
+    - inversion DRF' as [? [POST1 POST2]].
       rewrite POST1. apply add_awrite_id_memory, add_aread_id_memory.
       eapply write_step_closed_view; eauto.
     - by eapply dealloc_step_closed_na.
@@ -316,7 +317,7 @@ Section Wellformedness.
     (AGREE: dealloc_na_agree M1 𝓝) :
     dealloc_na_agree M2 𝓝.
   Proof.
-    inversion_clear WRITE.
+    inversion_clear WRITE as [MEM ?? ISVAL].
     move => l t m; case (decide ((l, t) = (mloc 𝑚, mto 𝑚))) => [Eq|NEq].
     - rewrite Eq (lookup_mem_addins_new _ _ _ MEM) => [[<-]]. by inversion ISVAL.
     - rewrite -(lookup_mem_addins_old_eq _ _ _ _ _ MEM NEq). by apply AGREE.
@@ -330,7 +331,8 @@ Section Wellformedness.
     dealloc_na_agree M2 (alloc_new_na 𝓝 𝑚s).
   Proof.
     revert M2 ADDINS.
-    induction 𝑚s as [|𝑚 𝑚s IH] => M2 ADDINS; inversion ADDINS; subst; [done|].
+    induction 𝑚s as [|𝑚 𝑚s IH] => M2 ADDINS;
+      inversion ADDINS as [|??? M3 ? NEXT ADD]; subst; [done|].
     move => l t m /=.
     case (decide ((l, t) = (mloc 𝑚, mto 𝑚))) => [Eq|NEq].
     - rewrite Eq (lookup_mem_addins_new _ _ _ ADD) => [[<-]].
@@ -353,15 +355,15 @@ Section Wellformedness.
     (AGREE: dealloc_na_agree M1 𝓝) (CLOSED: 𝓝 ∈ M1):
     dealloc_na_agree M2 (alloc_new_na 𝓝 𝑚s).
   Proof.
-    inversion_clear ALLOC.
+    inversion_clear ALLOC as [?? MEMALL VALL].
     have DISJ := memory_alloc_disjoint _ _ _ _ _ MEMALL.
-    inversion_clear MEMALL.
+    inversion_clear MEMALL as [LEN AMES ADD ALLOC'].
     eapply (mem_list_addins_dealloc_na _ _ _ _ ADD); [|done|done].
     move => 𝑚 /elem_of_list_lookup [n' In𝑚].
     destruct (𝓝 !!w 𝑚.(mloc)) as [t|] eqn:H𝓝; last done.
     apply CLOSED in H𝓝 as [? [? [_ Eqt]]].
     have Lt: (n' < n)%nat by rewrite -LEN; eapply lookup_lt_Some. exfalso.
-    apply (alloc_add_fresh _ _ _ ALLOC _ Lt), memory_loc_elem_of_dom.
+    apply (alloc_add_fresh _ _ _ ALLOC' _ Lt), memory_loc_elem_of_dom.
     destruct (AMES _ _ In𝑚) as [Eql _]. rewrite -Eql.
     intros EQ. by rewrite memory_lookup_cell EQ in Eqt.
   Qed.
@@ -371,9 +373,9 @@ Section Wellformedness.
     (AGREE: dealloc_na_agree M1 𝓝) (CLOSED: 𝓝 ∈ M1):
     dealloc_na_agree M2 (alloc_new_na 𝓝 𝑚s).
   Proof.
-    inversion_clear DEALLOC.
+    inversion_clear DEALLOC as [??? MEMALL VALL].
     have DISJ := memory_dealloc_disjoint _ _ _ _ _ MEMALL.
-    inversion MEMALL.
+    inversion MEMALL as [LEN DMES ADD DEALLOC'].
     eapply (mem_list_addins_dealloc_na _ _ _ _ ADD); [|done|done].
     move => 𝑚 In𝑚.
     destruct (𝓝 !!w 𝑚.(mloc)) as [t|] eqn:H𝓝; last done.
@@ -388,7 +390,7 @@ Section Wellformedness.
     (AGREE: dealloc_na_agree M1 𝓝1) (CLOSED: 𝓝1 ∈ M1) :
     dealloc_na_agree M1 𝓝2.
   Proof.
-    inversion READ. inversion DRF.
+    inversion READ. inversion DRF as [? POST].
     case_decide; destruct POST; subst;
     move => ???; [rewrite add_aread_id_eqw|rewrite add_nread_id_eqw]; by apply AGREE.
   Qed.
@@ -401,7 +403,8 @@ Section Wellformedness.
     (AGREE: dealloc_na_agree M1 𝓝1):
     dealloc_na_agree M2 𝓝2.
   Proof.
-    inversion_clear WRITE. inversion_clear DRFPRE. inversion_clear DRFP.
+    inversion_clear WRITE as [? WVIEW]. inversion_clear DRFPRE as [?? WriteNA].
+    inversion_clear DRFP.
     case_decide; simplify_eq.
     - subst. by eapply add_awrite_id_dealloc_agree, memory_write_dealloc_na_mono.
     - move => l t m Eqm EqV.
@@ -425,10 +428,9 @@ Section Wellformedness.
     (CLOSED: 𝓝1 ∈ M1):
     dealloc_na_agree M2 𝓝2.
   Proof.
-    inversion STEP; subst. inversion DRFP; subst.
+    inversion STEP as [| | | | ?????????????? READ WRITE | | | ]; subst.
+    inversion DRFP as [? [POST1 POST2]]; subst.
     clear STEP DRFP.
-    have Eq1 := (read_step_tview_sqsubseteq _ _ _ _ _ _ READ).
-    destruct POST as [POST1 POST2]. subst 𝓝2.
     apply add_awrite_id_dealloc_agree, (memory_write_dealloc_na_mono M1 𝑚).
     { by inversion WRITE. }
     by apply add_aread_id_dealloc_agree.
@@ -1239,16 +1241,16 @@ Section Steps.
       λ o, read_new_tview o 𝑚.(mloc) 𝑚.(mto) tr (default ∅ 𝑚.(mbase).(mrel)) 𝓥 in
     Relaxed ⊑ or1 → read_step 𝓥 M tr 𝑚 or1 (𝓥' or1) → read_step 𝓥 M tr 𝑚 or2 (𝓥' or2).
   Proof.
-    move => 𝓥' oLE. inversion 1; subst; simpl.
-    constructor; [|done..]. inversion READ. simpl in *. by constructor.
+    move => 𝓥' oLE. inversion 1 as [READ IN]; subst; simpl.
+    constructor; [|done..]. inversion READ. by constructor.
   Qed.
 
   Lemma read_step_relaxed 𝓥 𝓥' (M: memory) 𝑚 tr or1 or2:
     Relaxed ⊑ or1 → read_step 𝓥 M tr 𝑚 or1 𝓥' →
       ∃ 𝓥2, read_step 𝓥 M tr 𝑚 or2 𝓥2.
   Proof.
-    move => oLE. inversion 1. subst; simpl in *.
-    inversion READ. subst; simpl in *.
+    move => oLE. inversion 1 as [READ IN].
+    inversion READ. subst.
     eexists. constructor; [|done..]. by constructor.
   Qed.
 
@@ -1289,11 +1291,11 @@ Section Steps.
     { left. exists (𝓥2 orf), M1, 𝓝2, vm, tr. split; first done. subst l.
       rewrite Eqvm. split; [by eapply (PStepR _ _ _ 𝑚)|done]. }
     subst vm l.
-    have IN: 𝑚 ∈ M1 by inversion RS; inversion READ.
+    have IN: 𝑚 ∈ M1 by inversion RS as [READ]; inversion READ.
     have RS':= read_step_stronger_read _ _ _ _ _ or RLX RS.
     have LE':= read_step_tview_sqsubseteq _ _ _ _ _ _ RS'.
     have ?: 𝓝2 = add_aread_id 𝓝1 𝑚.(mloc) tr. {
-      clear - DRFPS RLX. inversion DRFPS. subst.
+      clear - DRFPS RLX. inversion DRFPS as [? POST]. subst.
       rewrite decide_True in POST; [apply POST|done]. } subst 𝓝2.
     destruct (write_step_addins_progress 𝑚.(mloc) ow vw 𝑚.(mto) 𝑚.(mbase)
                  (default ∅ 𝑚.(mbase).(mrel))
@@ -1307,7 +1309,7 @@ Section Steps.
     - move => ?. by subst.
     - right. exists 𝓥3, M2. eexists. exists tr. eexists. split.
       + by eapply (PStepU _ _ _ _ (mkMsg _ (𝑚.(mto) + 1) (mkBMes _ _))); eauto.
-      + constructor; simpl; [done|]. inversion DRFPS. inversion DRFW.
+      + constructor; simpl; [done|]. inversion DRFPS as [? POST]. inversion DRFW.
         subst. constructor. split; [done|].
         rewrite (decide_True _ _ RLX) in POST. by destruct POST.
   Qed.

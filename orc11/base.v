@@ -38,15 +38,16 @@ Lemma gmap_top_top k a m:
   gmap_top m = Some (k,a)
   → ∀ k', k' ∈ (dom m) → R k k'.
 Proof using All.
-  rewrite /gmap_top. destruct (merge_sort R (elements (dom m))) eqn: Heql; first done.
-  case_match; last done.
-  inversion 1. subst. move => k' In.
-  assert (Hk': k' ∈ k :: l).
-  { by rewrite -Heql merge_sort_Permutation elem_of_elements. }
-  move : Hk' => /elem_of_cons [-> //|Hk'].
+  rewrite /gmap_top.
+  destruct (merge_sort R (elements (dom m))) eqn: Heql; first done.
+  case_match eqn:Heql2; last done.
+  intros ? k' Ink'. simplify_eq.
+  apply elem_of_elements in Ink'.
+  rewrite <-merge_sort_Permutation, Heql, elem_of_cons in Ink'.
+  destruct Ink' as [->|Ink']; [done|].
   assert (HS:= StronglySorted_merge_sort R (elements (dom m))).
-  rewrite Heql in HS. inversion HS as [|a' l' HA FA].
-  subst. rewrite -> Forall_forall in FA. by apply FA.
+  rewrite Heql in HS. inversion HS as [|a' l' HA FA]. subst.
+  rewrite Forall_forall in FA. by apply FA.
 Qed.
 
 Lemma gmap_top_inv k a m:
@@ -56,7 +57,7 @@ Lemma gmap_top_inv k a m:
 Proof using All.
   rewrite /gmap_top => In TOP.
   assert (IS: is_Some (m !! k)) by (eexists; eauto).
-  destruct merge_sort as [|head ?] eqn: EQ.
+  destruct merge_sort as [|head l] eqn: EQ.
   - exfalso. apply (elem_of_dom (D:=gset K)) in IS. move:IS.
     rewrite -elem_of_elements. rewrite <-(merge_sort_Permutation R).
     by rewrite EQ elem_of_nil.
@@ -229,17 +230,17 @@ Structure latticeT : Type := Make_Lat {
   #[canonical=no]
   lat_inhabited : Inhabited lat_ty;
   #[canonical=no]
-  lat_sqsubseteq_proper : Proper ((≡) ==> (≡) ==> iff) (⊑);
+  lat_sqsubseteq_proper : Proper ((≡) ==> (≡@{lat_ty}) ==> iff) (⊑);
   #[canonical=no]
-  lat_join_proper : Proper ((≡) ==> (≡) ==> (≡)) (⊔);
+  lat_join_proper : Proper ((≡) ==> (≡) ==> (≡@{lat_ty})) (⊔);
   #[canonical=no]
-  lat_meet_proper : Proper ((≡) ==> (≡) ==> (≡)) (⊓);
+  lat_meet_proper : Proper ((≡) ==> (≡) ==> (≡@{lat_ty})) (⊓);
   #[canonical=no]
-  lat_equiv_equivalence : Equivalence (≡);
+  lat_equiv_equivalence : Equivalence (≡@{lat_ty});
   #[canonical=no]
   lat_pre_order : PreOrder (⊑@{lat_ty});
   #[canonical=no]
-  lat_sqsubseteq_antisym : AntiSymm (≡) (⊑);
+  lat_sqsubseteq_antisym : AntiSymm (≡@{lat_ty}) (⊑);
   #[canonical=no]
   lat_join_sqsubseteq_l (X Y : lat_ty) : X ⊑ X ⊔ Y;
   #[canonical=no]

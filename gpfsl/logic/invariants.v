@@ -82,7 +82,7 @@ Proof.
 Qed.
 
 Lemma inv_alloc N E P `{!Objective P} : ▷ P ={E}=∗ inv N P.
-Proof. by rewrite -inv_alloc' -objective_objectively. Qed.
+Proof. iIntros "?". iApply inv_alloc'. iApply objective_objectively. done. Qed.
 
 Lemma inv_alloc_open N E P `{!Objective P} :
   ↑N ⊆ E → ⊢ |={E, E∖↑N}=> inv N P ∗ (▷ P ={E∖↑N, E}=∗ True).

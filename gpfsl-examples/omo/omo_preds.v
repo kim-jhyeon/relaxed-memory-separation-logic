@@ -7,7 +7,7 @@ From iris.bi Require Import fractional.
 From iris.base_logic.lib Require Import ghost_var ghost_map.
 
 From gpfsl.base_logic Require Import meta_data.
-From gpfsl.examples.algebra Require Import mono_list.
+From gpfsl.examples.logic Require Import mono_list.
 From gpfsl.logic Require Import logatom atomics invariants.
 
 From gpfsl.logic Require Import repeat_loop new_delete.
@@ -46,22 +46,23 @@ Ltac encode_agree Hγ :=
            assume the following in the proof context:
            1. single `omoGeneralG`
            2. multiple `omoSpecificG`'s, each of which corresponds to L, L1, L2, ..., Ln. *)
+(* NOTE: using `#[global]` for `::` because it breaks definitions *)
 Class omoGeneralG Σ := OmoGeneralG {
-  mono_ELG :> mono_listG (gname * option gname * view * eView * Qp * gname) Σ;
-  mono_WLG :> mono_listG (event_id * gname * Qp) Σ;
-  mono_RLG :> mono_listG event_id Σ;
-  mono_GLG :> mono_listG (gname * event_id) Σ;
-  tok_typeG :> inG Σ (agreeR boolO);
-  mono_gmapG :> ghost_mapG Σ event_id nat;
-  gen_gmapG :> ghost_mapG Σ Qp nat;
-  agree_gnameG :> inG Σ (agreeR gnameO);
+  #[local] mono_ELG :: mono_listG (gname * option gname * view * eView * Qp * gname) Σ;
+  #[local] mono_WLG :: mono_listG (event_id * gname * Qp) Σ;
+  #[local] mono_RLG :: mono_listG event_id Σ;
+  #[local] mono_GLG :: mono_listG (gname * event_id) Σ;
+  #[local] tok_typeG :: inG Σ (agreeR boolO);
+  #[local] mono_gmapG :: ghost_mapG Σ event_id nat;
+  #[local] gen_gmapG :: ghost_mapG Σ Qp nat;
+  #[local] agree_gnameG :: inG Σ (agreeR gnameO);
 }.
 
 Class omoSpecificG Σ (eventT absStateT : Type) := OmoSpecificG {
-  mono_TLG :> mono_listG eventT Σ;
-  mono_SLG :> mono_listG absStateT Σ;
-  mono_EG :> mono_listG (omo_event eventT) Σ;
-  agree_gvarG :> ghost_varG Σ (gname * history eventT * omoT * list absStateT);
+  #[local] mono_TLG :: mono_listG eventT Σ;
+  #[local] mono_SLG :: mono_listG absStateT Σ;
+  #[local] mono_EG :: mono_listG (omo_event eventT) Σ;
+  #[local] agree_gvarG :: ghost_varG Σ (gname * history eventT * omoT * list absStateT);
 }.
 
 Definition omoGeneralΣ : gFunctors :=
@@ -197,14 +198,19 @@ Definition CWMonoValid_aux : seal (@CWMonoValid_def). Proof. by eexists. Qed.
 Definition CWMonoValid := unseal (@CWMonoValid_aux).
 Definition CWMonoValid_eq : @CWMonoValid = _ := seal_eq _.
 
-(* Persistent assertion that ∀ e e' ∈ M, OmoHb e e' -∗ ⌜ e' ∈ M ⌝ *)
-Definition HbIncluded_def (γe γe' : gname) (M M' : eView) : vProp :=
+(* Assertion of ∀ e e' M M', ⌜ e ∈ M ⌝ -∗ OmoHb e e' -∗ ⌜ e' ∈ M' ⌝ *)
+(* This resource is persistent if ptype = Persist *)
+Inductive ResPersistency := Persist | NonPersist.
+Definition HbIncluded_def (γe γe' : gname) (M M' : eView) (ptype : ResPersistency) : vProp :=
   ∃ γtl γel γh γg γn,
     ⌜ γe = encode (γtl,γel,γh,γg,γn) ⌝ ∗
     [∗ set] e ∈ M,
-      ∃ einfo q GL,
+      ∃ einfo GL,
+        match ptype with
+        | Persist => ⎡mono_list_auth_pown einfo.2 GL⎤
+        | NonPersist => ∃ q, ⎡mono_list_auth_own einfo.2 q GL⎤
+        end ∗
         ⎡mono_list_idx_own γel e einfo⎤ ∗
-        ⎡mono_list_auth_own einfo.2 q GL⎤ ∗
         ⌜ (∀ e', (γe', e') ∈ GL → e' ∈ M') ⌝.
 Definition HbIncluded_aux : seal (@HbIncluded_def). Proof. by eexists. Qed.
 Definition HbIncluded := unseal (@HbIncluded_aux).
@@ -320,10 +326,12 @@ Global Instance CWMonoValid_timeless γm e : Timeless (CWMonoValid γm e).
 Proof. rewrite CWMonoValid_eq. apply _. Qed.
 Global Instance CWMonoValid_objective γm e : Objective (CWMonoValid γm e).
 Proof. rewrite CWMonoValid_eq. apply _. Qed.
-Global Instance HbIncluded_timeless γe γe' M M' : Timeless (HbIncluded γe γe' M M').
+Global Instance HbIncluded_Persist_persistent γe γe' M M' : Persistent (HbIncluded γe γe' M M' Persist).
 Proof. rewrite HbIncluded_eq. apply _. Qed.
-Global Instance HbIncluded_objective γe γe' M M' : Objective (HbIncluded γe γe' M M').
-Proof. rewrite HbIncluded_eq. apply _. Qed.
+Global Instance HbIncluded_timeless γe γe' M M' ptype : Timeless (HbIncluded γe γe' M M' ptype).
+Proof. rewrite HbIncluded_eq. destruct ptype; apply _. Qed.
+Global Instance HbIncluded_objective γe γe' M M' ptype : Objective (HbIncluded γe γe' M M' ptype).
+Proof. rewrite HbIncluded_eq. destruct ptype; apply _. Qed.
 Global Instance OmoEview_persistent γe M : Persistent (OmoEview γe M).
 Proof. rewrite OmoEview_eq. apply _. Qed.
 Global Instance OmoEview_timeless γe M : Timeless (OmoEview γe M).
@@ -396,6 +404,9 @@ Definition OmoSnap := unseal (@OmoSnap_aux).
 Definition OmoSnap_eq : @OmoSnap = _ := seal_eq _.
 
 (* Persistent knowledge of omo event `eV` corresponding to event id `e` *)
+(* TODO: This depends on `mono_TLG` but not `absStateT`.
+  So `absStateT` can't be inferred from the params of `OmoEinfo`.
+  Current proofs rely on the (unique) instance of `omoSpecificG` in the context, which is fragile. *)
 Definition OmoEinfo_def (γe : gname) (e : event_id) (eV : omo_event eventT) : vProp :=
   ∃ γtl γel γh γg γn ty einfo,
     ⌜ γe = encode (γtl,γel,γh,γg,γn) ∧ eV.(type) = ty ∧ eV.(sync) = einfo.1.1.1.2 ∧ eV.(eview) = einfo.1.1.2 ⌝ ∗
@@ -1218,7 +1229,7 @@ Proof.
   { rewrite lookup_gset_to_gmap_None. done. }
   rewrite -gset_to_gmap_union_singleton.
   iModIntro. iFrame "KEYe1". iFrame "Hγm". iSplitL.
-  - iApply big_sepS_union; [set_solver|]. rewrite big_sepS_singleton. iFrame "#". iExists e1'. done.
+  - iApply big_sepS_union; [set_solver|]. rewrite big_sepS_singleton. iFrame "#".
   - iModIntro. iIntros "%e2 %e3 %e2' %e3' [%IN2 %IN3] #e2↦e2' #e3↦e3' #e2'≤e3'".
     destruct (decide (e2 = e1)) as [->|NE2]; destruct (decide (e3 = e1)) as [->|NE3].
     + iDestruct (OmoEq_get_from_CW with "e1↦e1'") as "[e1=e1 _]".
@@ -1261,7 +1272,7 @@ Proof.
   { rewrite lookup_gset_to_gmap_None. done. }
   rewrite -gset_to_gmap_union_singleton.
   iModIntro. iFrame "Hγm KEYe2". iSplit.
-  - iApply big_sepS_union; [set_solver|]. rewrite big_sepS_singleton. iFrame "#". iExists e2'. done.
+  - iApply big_sepS_union; [set_solver|]. rewrite big_sepS_singleton. iFrame "#".
   - iModIntro. iIntros "%e3 %e4 %e3' %e4' [%IN3 %IN4] #e3↦e3' #e4↦e4' #e3'≤e4'".
     destruct (decide (e3 = e2)) as [->|NE3]; destruct (decide (e4 = e2)) as [->|NE4].
     + iDestruct (OmoEq_get_from_CW with "e2↦e2'") as "[#e2=e2 _]".
@@ -1307,26 +1318,32 @@ Proof.
   iDestruct (big_sepS_elem_of with "e⊒M") as "e⊒e'"; [done|]. done.
 Qed.
 
-Lemma OmoHb_HbIncluded γe γe' M M' e e' :
+Lemma OmoHb_HbIncluded γe γe' M M' e e' ptype :
   e ∈ M →
   OmoHb γe γe' e e' -∗
-  HbIncluded γe γe' M M' -∗
+  HbIncluded γe γe' M M' ptype -∗
   ⌜ e' ∈ M' ⌝.
 Proof.
   iIntros "%IN #e⊒e' M⊢M'". rewrite OmoHb_eq HbIncluded_eq.
   iDestruct "M⊢M'" as (?????) "[%Hγe BIG]".
   iDestruct "e⊒e'" as (??????????) "(%&%&%& (%Hγe2 & %Hγe' & %INGL & %INCL') & EL@e & EL'@e' & GL◯)". encode_agree Hγe.
-  iDestruct (big_sepS_elem_of with "BIG") as (???) "(#EL@e' & GL● & %INCL)"; [done|].
+  iDestruct (big_sepS_elem_of with "BIG") as (??) "(GL● & #EL@e' & %INCL)"; [done|].
   iDestruct (mono_list_idx_agree with "EL@e EL@e'") as %<-.
-  iDestruct (mono_list_auth_lb_valid with "GL● GL◯") as %[_ LEGL].
+
+  iAssert (⌜ GL ⊑ GL0 ⌝)%I with "[-]" as %LEGL.
+  { destruct ptype.
+    - by iDestruct (mono_list_auth_pown_lb_valid with "GL● GL◯") as %LEGL.
+    - iDestruct "GL●" as (?) "GL●".
+      by iDestruct (mono_list_auth_lb_valid with "GL● GL◯") as %[_ LEGL]. }
+
   iPureIntro. apply INCL.
   eapply elem_of_prefix; try done.
 Qed.
 
-Lemma OmoHbs_HbIncluded γe γe' M M' M'' e :
+Lemma OmoHbs_HbIncluded γe γe' M M' M'' e ptype :
   e ∈ M →
   OmoHbs γe γe' e M' -∗
-  HbIncluded γe γe' M M'' -∗
+  HbIncluded γe γe' M M'' ptype -∗
   ⌜ M' ⊆ M'' ⌝.
 Proof.
   iIntros "%IN #e⊒M' M⊢M''".
@@ -1337,6 +1354,30 @@ Proof.
     rewrite -OmoHbs_split. iDestruct "e⊒M'" as "[e⊒e's e⊒M']".
     iDestruct ("IH" with "e⊒M' M⊢M''") as %INCL'.
     iPureIntro. set_solver.
+Qed.
+
+Lemma HbIncluded_into_persist γe γe' M M' ptype :
+  HbIncluded γe γe' M M' ptype ==∗
+  HbIncluded γe γe' M M' Persist.
+Proof.
+  iIntros "M⊢M'". rewrite HbIncluded_eq.
+  iDestruct "M⊢M'" as (?????) "[%Hγe BIG]".
+
+  iInduction M as [|e M NotIN] "IH" using set_ind_L.
+  - iModIntro. repeat iExists _. iSplit; [done|]. by iApply big_sepS_empty.
+  - iDestruct (big_sepS_union with "BIG") as "[H BIG]"; [set_solver|].
+    iMod ("IH" with "BIG") as "#M⊢M'".
+    rewrite big_sepS_singleton.
+    iDestruct "H" as (??) "(GL● & #EL@e & %Pure)".
+
+    iAssert (|==> ⎡mono_list_auth_pown einfo.2 GL⎤)%I with "[GL●]" as ">#GL●".
+    { destruct ptype; [done|].
+      iDestruct "GL●" as (?) "GL●".
+      by iMod (mono_list_auth_own_into_pown with "GL●") as "#GL●". }
+
+    iModIntro. repeat iExists _. iSplit; [done|]. iApply big_sepS_union; [set_solver|]. iSplit.
+    + iApply big_sepS_singleton. iExists _,_. iFrame "GL● EL@e". done.
+    + iDestruct "M⊢M'" as (?????) "[% H]". encode_agree Hγe. done.
 Qed.
 
 End omo_general_lemma.
@@ -2630,6 +2671,25 @@ Proof.
   iExists γwl,γsl,γq. iFrame "#". apply omo_stlist_length in OMO_GOOD. done.
 Qed.
 
+Lemma OmoAuth_OmoSnapStates γe γs q E omo omo' stlist stlist' `{Interpretable eventT absStateT} :
+  OmoAuth γe γs q E omo stlist _ -∗
+  OmoSnapStates γe γs omo' stlist' -∗
+  ⌜ omo_prefix omo' omo ∧ stlist' ⊑ stlist ⌝.
+Proof.
+  iIntros "M● #ST◯".
+  iDestruct (OmoSnapOmo_get_from_SnapStates with "ST◯") as "#OMO◯".
+  iDestruct (OmoAuth_OmoSnapOmo with "M● OMO◯") as %H1.
+
+  rewrite OmoAuth_eq OmoSnapStates_eq.
+  iDestruct "M●" as (??????????)
+    "(%&%& [%Hγe %Hγs] & TL● & EL● & WL● & SL● & Hγq & HL● & Hγg & EL✓ & WL✓ & #ELEMS & #KEYS & Pures)".
+  iDestruct "Pures" as %(EQlenTL & EQlenEL & E_TL_VALID & E_EL_VALID & MONOqg & QM_VALID & Nomo & NE & HWF & LHB & OMO_GOOD).
+  iDestruct "ST◯" as (???) "([%Hγs' %EQlenST] & ST◯ & M◯)".
+  encode_agree Hγs.
+  iDestruct (mono_list_auth_lb_valid with "SL● ST◯") as %[_ H2].
+  iPureIntro. split; done.
+Qed.
+
 Lemma OmoAuth_OmoTokenR γe γs q E omo stlist e `{Interpretable eventT absStateT} :
   OmoAuth γe γs q E omo stlist _ -∗
   OmoTokenR γe e -∗
@@ -2665,7 +2725,7 @@ Lemma OmoEview_update γe γe' γs q E omo stlist M M' `{Interpretable eventT ab
   ∃ M'',
     OmoAuth γe γs q E omo stlist _ ∗
     OmoEview γe' M'' ∗
-    HbIncluded γe γe' M M'' ∗
+    HbIncluded γe γe' M M'' NonPersist ∗
     ⌜ M' ⊆ M'' ⌝.
 Proof.
   iIntros "M● #⊒M #⊒M'". rewrite OmoAuth_eq HbIncluded_eq.
@@ -2709,8 +2769,8 @@ Proof.
     { repeat iExists _. iFrame "∗". iFrame "ELEMS KEYS". iPureIntro. split_and!; try done. }
     iSplit; [|iPureIntro;set_solver].
     iExists γtl,γel,γh,γg,γn. iSplit; [done|]. rewrite big_sepS_singleton.
-    repeat iExists _. iFrame "∗#". iPureIntro. intros.
-    specialize (HM''' _ H0). set_solver. }
+    repeat iExists _. iFrame "∗#".
+    iPureIntro. intros. specialize (HM''' _ H0). set_solver. }
 
   iDestruct (OmoEview_split with "⊒M") as "[⊒e ⊒Ma]"; [set_solver|set_solver|].
   rewrite {5}OmoEview_eq. iDestruct "⊒e" as (?????) "[[%Hγe' _] BIG]". encode_agree Hγe.
@@ -2743,11 +2803,12 @@ Proof.
   iDestruct (OmoEview_union with "⊒M'' ⊒M'''") as "⊒Mn".
   iExists (M'' ∪ M'''). iFrame "M● ⊒Mn". iSplit; [|iPureIntro;set_solver].
   iExists γtl,γel,γh,γg,γn. iSplit; [done|]. iApply big_sepS_union; [set_solver|]. iSplitL "GL●".
-  - rewrite big_sepS_singleton. repeat iExists _. iFrame "GL● EL@e".
+  - rewrite big_sepS_singleton. repeat iExists _.
+    iSplit. { iExists _. iFrame "GL●". } iFrame "EL@e".
     iPureIntro. intros. specialize (HM''' _ H0). set_solver.
   - iDestruct "M⊢M''" as (?????) "[%Hγe' H]". encode_agree Hγe.
     iApply (big_sepS_impl with "H"). iIntros "%e' %IN !> H".
-    iDestruct "H" as (???) "(H1 & H2 & %Hin)". repeat iExists _. iFrame "H1 H2".
+    iDestruct "H" as (??) "(H1 & H2 & %Hin)". repeat iExists _. iFrame "H1 H2".
     iPureIntro. intros. specialize (Hin _ H0). set_solver.
 Qed.
 
@@ -2758,11 +2819,11 @@ Lemma OmoEview_update_obj V1 V2 γe γe' γs q E omo stlist M M' `{Interpretable
   @{V2} OmoEview γe' M' -∗
   ∃ M'',
     OmoAuth γe γs q E omo stlist _ ∗
-    @{V2} (OmoEview γe' M'' ∗ HbIncluded γe γe' M M'') ∗
+    @{V2} (OmoEview γe' M'' ∗ HbIncluded γe γe' M M'' NonPersist) ∗
     ⌜ M' ⊆ M'' ⌝.
 Proof.
   iIntros "%LeV1V2 M● ⊒M@V1 ⊒M'@V2".
-  iAssert (@{V2} (∃ M'', OmoAuth γe γs q E omo stlist _ ∗ OmoEview γe' M'' ∗ HbIncluded γe γe' M M'' ∗ ⌜ M' ⊆ M'' ⌝))%I
+  iAssert (@{V2} (∃ M'', OmoAuth γe γs q E omo stlist _ ∗ OmoEview γe' M'' ∗ HbIncluded γe γe' M M'' NonPersist ∗ ⌜ M' ⊆ M'' ⌝))%I
     with "[-]" as (M'') "(M● & #H1 & H2 & %Sub)".
   { iDestruct (view_at_mono_2 _ V2 with "⊒M@V1") as "⊒M@V2"; [done|].
     iDestruct (view_at_objective_iff _ V2 with "M●") as "M●".
@@ -2933,11 +2994,11 @@ Qed.
 (** Allocation of `OmoAuth`.
     Note that it gives `OmoHbToken` to allow registration of `HbToken` for initial event,
     which can be later turned into `OmoAuth` by the lemma `OmoHbToken_finish` *)
-Lemma OmoAuth_alloc_Gname eV st γe' γx e' (e := 0%nat) (omo := omo_append_w [] e []) `{Interpretable eventT absStateT} :
+Lemma OmoAuth_alloc_Gname_cofinite (G : gset gname) eV st γe' γx e' (e := 0%nat) (omo := omo_append_w [] e []) `{Interpretable eventT absStateT} :
   step e eV init st → eV.(eview) = {[e]} →
   OmoTokenW γe' e'
   ==∗
-  ∃ γe γs,
+  ∃ γe γs, ⌜ γe ∉ G ⌝ ∗
     OmoHbToken γe γs [eV] omo [st] e _ ∗
     @{eV.(sync)} OmoEview γe {[e]} ∗
     OmoCW γe γe' e e' ∗
@@ -2971,8 +3032,23 @@ Proof.
   iMod (ghost_map_insert_persist 1%Qp 0 with "Hγq") as "[Hγq #KEY]"; [done|].
   remember (encode (γwl,γsl,γq)) as γs eqn:Hγs.
   iMod (ghost_var_alloc (γs,[eV],omo,[st])) as (γg) "Hγg".
-  iMod (own_alloc (to_agree γx)) as (γn) "#Hγx"; [done|].
+
+  have [G5 HG5] : ∃ (G5 : gset gname), ∀ (γ γ1 γ2 γ3 γ4 γ5 : gname), γ ∈ G → decode γ = Some (γ1, γ2, γ3, γ4, γ5) → γ5 ∈ G5.
+  { clear -G. induction G using set_ind_L. { exists ∅. intros. done. }
+    des. destruct (@decode (gname * gname * gname * gname * gname) _ _ x) eqn:Hdecode; last first.
+    { exists G5. intros. have [EQx|INγ] : γ = x ∨ γ ∈ X by set_solver.
+      - subst x. rewrite Hdecode in H1. done.
+      - by eapply IHG. }
+    exists (G5 ∪ {[p.2]}). intros.
+    have [EQx|INγ] : γ = x ∨ γ ∈ X by set_solver.
+    + subst x. rewrite Hdecode in H1. inversion H1. subst p. set_solver.
+    + specialize (IHG _ _ _ _ _ _ INγ H1). set_solver. }
+  iMod (own_alloc_cofinite (to_agree γx) G5) as (γn) "[%HγnG5 #Hγx]"; [done|].
   remember (encode (γtl,γel,γh,γg,γn)) as γe eqn:Hγe.
+
+  destruct (decide (γe ∈ G)) as [IN|NIN].
+  { have H1 : decode (encode (γtl, γel, γh, γg, γn)) = Some (γtl, γel, γh, γg, γn) by apply decode_encode.
+    rewrite -Hγe in H1. specialize (HG5 _ _ _ _ _ _ IN H1). done. }
 
   iDestruct (@mono_list_idx_own_get _ _ _ _ _ 0 with "TL◯") as "#TL@e"; [done|].
   iDestruct (@mono_list_idx_own_get _ _ _ _ _ 0 with "EL◯") as "#EL@e"; [done|].
@@ -3021,7 +3097,7 @@ Proof.
   iAssert (OmoGname γe γx)%I with "[]" as "#Hγx'".
   { rewrite OmoGname_eq. iExists γtl,γel,γh,γg,γn. iFrame "#". done. }
 
-  iModIntro. iExists γe,γs. iFrame "WCOMMIT e↦e' Hγx'". iSplitL; last iSplit; last iSplit.
+  iModIntro. iExists γe,γs. iSplit; [done|]. iFrame "WCOMMIT e↦e' Hγx'". iSplitL; last iSplit; last iSplit.
   - rewrite OmoHbToken_eq /OmoHbToken_def.
     iExists γtl,γel,γh,γg,γn,γwl,γsl,γq. iExists TL,EL,WL,_,elast,[]. iFrame. iFrame "EL✓ ELEMS KEYS".
     rewrite big_sepL_nil. iPureIntro. split_and!; try done.
@@ -3043,6 +3119,24 @@ Proof.
   - rewrite OmoSnap_eq /OmoSnap_def. iExists γtl,γel,γh,γg,γn,γwl,γsl,γq. iExists 0,elast. iFrame "EL@e KEY SL@0". iPureIntro. split_and!; try done.
 Qed.
 
+Lemma OmoAuth_alloc_Gname eV st γe' γx e' (e := 0%nat) (omo := omo_append_w [] e []) `{Interpretable eventT absStateT} :
+  step e eV init st → eV.(eview) = {[e]} →
+  OmoTokenW γe' e'
+  ==∗
+  ∃ γe γs,
+    OmoHbToken γe γs [eV] omo [st] e _ ∗
+    @{eV.(sync)} OmoEview γe {[e]} ∗
+    OmoCW γe γe' e e' ∗
+    OmoEinfo γe e eV ∗
+    OmoSnap γe γs e st ∗
+    OmoGname γe γx ∗
+    OmoTokenW γe e.
+Proof.
+  iIntros "%STEP %EVIEW WCOMMIT".
+  iMod (OmoAuth_alloc_Gname_cofinite ∅ with "WCOMMIT") as (γe γs) "[_ H]"; [done..|].
+  iModIntro. iExists _,_. iFrame "H".
+Qed.
+
 (* Finishes registering `HbToken` and return to `OmoAuth` *)
 Lemma OmoHbToken_finish γe γs E omo stlist e `{Interpretable eventT absStateT} :
   OmoHbToken γe γs E omo stlist e _ -∗
@@ -3059,12 +3153,30 @@ Proof.
     rewrite {2}EQ. clear EQ.
     rewrite last_lookup in LASTEL. replace (Init.Nat.pred (length EL)) with (length EL - 1) in LASTEL by lia.
     rewrite (take_S_r _ _ elast); [|done].
-    rewrite /OmoAuth_EL_seen_event_valid big_sepL_snoc. iFrame "EL✓". repeat iExists _. iFrame "GL●". done. }
+    rewrite /OmoAuth_EL_seen_event_valid big_sepL_snoc. iFrame "EL✓". iFrame "GL●". done. }
 
   repeat iExists _. iFrame "EL●". iFrame "∗#". iPureIntro. split_and!; try done.
 Qed.
 
-(* special version of `OmoAuth_alloc` that does not involve `OmoGname` *)
+(* special version of `OmoAuth_alloc_Gname_cofinite` that does not involve `OmoGname` *)
+Lemma OmoAuth_alloc_cofinite (G : gset gname) eV st γe' e' (e := 0%nat) (omo := omo_append_w [] e []) `{Interpretable eventT absStateT} :
+  step e eV init st → eV.(eview) = {[e]} →
+  OmoTokenW γe' e'
+  ==∗
+  ∃ γe γs, ⌜ γe ∉ G ⌝ ∗
+    OmoHbToken γe γs [eV] omo [st] e _ ∗
+    @{eV.(sync)} OmoEview γe {[e]} ∗
+    OmoCW γe γe' e e' ∗
+    OmoEinfo γe e eV ∗
+    OmoSnap γe γs e st ∗
+    OmoTokenW γe e.
+Proof.
+  iIntros "%STEP %EVIEW WCOMMIT".
+  iMod (OmoAuth_alloc_Gname_cofinite G _ _ _ γe' with "WCOMMIT") as (??) "(H1 & H2 & H3 & H4 & H5 & H6 & H7 & H8)"; try done.
+  iModIntro. iExists γe,γs. iFrame.
+Qed.
+
+(* special version of `OmoAuth_alloc_Gname` that does not involve `OmoGname` *)
 Lemma OmoAuth_alloc eV st γe' e' (e := 0%nat) (omo := omo_append_w [] e []) `{Interpretable eventT absStateT} :
   step e eV init st → eV.(eview) = {[e]} →
   OmoTokenW γe' e'
@@ -3190,7 +3302,7 @@ Proof.
     iApply big_sepL_app. iFrame "BIGes". rewrite big_sepL_singleton. iExists neinfo. iFrame "EL@en". rewrite EQqg. done. }
 
   iAssert (OmoEq γe e en)%I with "[-]" as "#e=en".
-  { rewrite OmoEq_eq. iExists γtl,γel,γh,γg,γn,einfo,neinfo. iSplit; [done|]. iFrame "#". }
+  { rewrite OmoEq_eq. iExists γtl,γel,γh,γg,γn,einfo,neinfo. iSplit; [done|]. iFrame "EL@e EL@en". }
 
   iAssert (OmoEinfo γe en eV)%I with "[-]" as "#en✓eV".
   { rewrite OmoEinfo_eq. iExists γtl,γel,γh,γg,γn,eV.(type),neinfo. iFrame "#". iSplit; [done|repeat iSplit].
@@ -3211,7 +3323,7 @@ Proof.
   iModIntro. iExists gen. iFrame "en↦e' RCOMMIT en✓eV e=en". iSplitL; [|repeat iSplit].
   - rewrite OmoHbToken_eq. iExists γtl,γel,γh,γg,γn,γwl,γsl,γq. iExists TL',EL',WL,QM. iExists neinfo,[].
     iFrame. rewrite big_sepL_nil. replace (take (length EL' - 1) EL') with EL; last first.
-    { subst EL'. rewrite app_length /= Nat.add_sub take_app. done. }
+    { subst EL'. rewrite app_length /= Nat.add_sub take_app_length. done. }
     iFrame "EL✓ ELEMS' KEYS". iPureIntro. subst EL' TL' E'. rewrite !app_length /=. split_and!; try done.
     + rewrite EQlenTL. done.
     + rewrite EQlenEL. done.
@@ -3406,7 +3518,7 @@ Proof.
         iDestruct "⊒M" as (?????) "[[%Hγe'' %NEmp'] BIG]". encode_agree Hγe.
         rewrite big_sepS_elem_of; [|exact IN']. iDestruct "BIG" as (einfo'') "[EL@e'' _]".
         rewrite view_at_objective_iff.
-        iExists γtl,γel,γh,γg,γn,einfo'',einfo. iFrame "#". iSplit; [done|].
+        iExists γtl,γel,γh,γg,γn,einfo'',einfo. iFrame "EL@e'' EL@e". iSplit; [done|].
 
         iAssert (∃ i winfo, ⌜ WL' !! i = Some winfo ∧ winfo.2 = einfo''.1.2 ⌝)%I with "[-]" as %(i & winfo & Hwinfo & EQ).
         { iDestruct (mono_list_auth_idx_lookup with "EL● EL@e''") as %LOOKUP.
@@ -3443,7 +3555,7 @@ Proof.
   iModIntro. iFrame "WCOMMIT e↦e' e✓eV". iSplitL; [|repeat iSplit].
   - rewrite OmoHbToken_eq. iExists γtl,γel,γh,γg,γn,γwl,γsl,γq. iExists TL',EL',WL',QM',einfo,[].
     iFrame. replace (take (length EL' - 1) EL') with EL; last first.
-    { subst EL'. rewrite app_length /= Nat.add_sub take_app. done. }
+    { subst EL'. rewrite app_length /= Nat.add_sub take_app_length. done. }
     iFrame "EL✓ ELEMS' KEYS'". rewrite big_sepL_nil. iPureIntro. split_and!; try done.
     + subst E' TL'. rewrite !app_length EQlenTL /=. done.
     + subst E' EL'. rewrite !app_length /=. lia.
@@ -3730,7 +3842,7 @@ Proof.
         iDestruct "⊒M" as (?????) "[[%Hγe'' %NEmp'] BIG]". encode_agree Hγe.
         rewrite big_sepS_elem_of; [|exact IN']. iDestruct "BIG" as (einfo'') "[EL@e'' _]".
         rewrite view_at_objective_iff.
-        iExists γtl,γel,γh,γg,γn,einfo'',einfo. iFrame "#". iSplit; [done|].
+        iExists γtl,γel,γh,γg,γn,einfo'',einfo. iFrame "EL@e'' EL@e". iSplit; [done|].
 
         have EQlen : length (take (gen + 1) WL) = gen + 1.
           { rewrite take_length Nat.min_l; [done|]. apply lookup_lt_Some in Hwinfor. lia. }
@@ -3784,7 +3896,7 @@ Proof.
   iModIntro. iExists γs'. iFrame "e↦e' WCOMMIT e✓eV". iSplitL.
   - rewrite OmoHbToken_eq. iExists γtl,γel,γh,γg,γn,γwl',γsl',γq'. iExists TL',EL',WL',QM',einfo,[].
     replace (take (length EL' - 1) EL') with EL; last first.
-    { subst EL'. rewrite app_length /= Nat.add_sub take_app. done. }
+    { subst EL'. rewrite app_length /= Nat.add_sub take_app_length. done. }
     iFrame. iFrame "ELEMS' KEYS'". rewrite big_sepL_nil. iPureIntro. split_and!; try done.
     + subst E' TL'. rewrite !app_length /=. lia.
     + subst E' EL'. rewrite !app_length /=. lia.
@@ -3810,11 +3922,11 @@ Proof.
     iFrame "BIGM". rewrite big_sepS_singleton. iExists einfo. iFrame "EL@e". subst einfo. simpl. rewrite eVOUT. done.
 Qed.
 
-(* special version of `OmoAuth_alloc_Gname` that does not require prior Token. This is used by append-only-location *)
-Lemma OmoAuth_alloc_Gname_no_Token eV st γx (e := 0%nat) (omo := omo_append_w [] e []) `{Interpretable eventT absStateT} :
+(* special version of `OmoAuth_alloc_Gname_cofinite` that does not require prior Token. This is used by append-only-location *)
+Lemma OmoAuth_alloc_Gname_no_Token_cofinite (G : gset gname) eV st γx (e := 0%nat) (omo := omo_append_w [] e []) `{Interpretable eventT absStateT} :
   step e eV init st → eV.(eview) = {[e]} →
   ⊢ |==>
-  ∃ γe γs,
+  ∃ γe γs, ⌜ γe ∉ G ⌝ ∗
     OmoHbToken γe γs [eV] omo [st] e _ ∗
     @{eV.(sync)} OmoEview γe {[e]} ∗
     OmoEinfo γe e eV ∗
@@ -3846,8 +3958,23 @@ Proof.
   iMod (ghost_map_insert_persist 1%Qp 0 with "Hγq") as "[Hγq #KEY]"; [done|].
   remember (encode (γwl,γsl,γq)) as γs eqn:Hγs.
   iMod (ghost_var_alloc (γs,[eV],omo,[st])) as (γg) "Hγg".
-  iMod (own_alloc (to_agree γx)) as (γn) "#Hγx"; [done|].
+
+  have [G5 HG5] : ∃ (G5 : gset gname), ∀ (γ γ1 γ2 γ3 γ4 γ5 : gname), γ ∈ G → decode γ = Some (γ1, γ2, γ3, γ4, γ5) → γ5 ∈ G5.
+  { clear -G. induction G using set_ind_L. { exists ∅. intros. done. }
+    des. destruct (@decode (gname * gname * gname * gname * gname) _ _ x) eqn:Hdecode; last first.
+    { exists G5. intros. have [EQx|INγ] : γ = x ∨ γ ∈ X by set_solver.
+      - subst x. rewrite Hdecode in H1. done.
+      - by eapply IHG. }
+    exists (G5 ∪ {[p.2]}). intros.
+    have [EQx|INγ] : γ = x ∨ γ ∈ X by set_solver.
+    + subst x. rewrite Hdecode in H1. inversion H1. subst p. set_solver.
+    + specialize (IHG _ _ _ _ _ _ INγ H1). set_solver. }
+  iMod (own_alloc_cofinite (to_agree γx) G5) as (γn) "[%HγnG5 #Hγx]"; [done|].
   remember (encode (γtl,γel,γh,γg,γn)) as γe eqn:Hγe.
+
+  destruct (decide (γe ∈ G)) as [IN|NIN].
+  { have H1 : decode (encode (γtl, γel, γh, γg, γn)) = Some (γtl, γel, γh, γg, γn) by apply decode_encode.
+    rewrite -Hγe in H1. specialize (HG5 _ _ _ _ _ _ IN H1). done. }
 
   iDestruct (@mono_list_idx_own_get _ _ _ _ _ 0 with "TL◯") as "#TL@e"; [done|].
   iDestruct (@mono_list_idx_own_get _ _ _ _ _ 0 with "EL◯") as "#EL@e"; [done|].
@@ -3890,7 +4017,7 @@ Proof.
   iAssert (OmoGname γe γx)%I with "[]" as "#Hγx'".
   { rewrite OmoGname_eq. iExists γtl,γel,γh,γg,γn. iFrame "#". done. }
 
-  iModIntro. iExists γe,γs. iFrame "WCOMMIT Hγx'". iSplitL; last iSplit; last iSplit.
+  iModIntro. iExists γe,γs. iSplit; [done|]. iFrame "WCOMMIT Hγx'". iSplitL; last iSplit; last iSplit.
   - rewrite OmoHbToken_eq /OmoHbToken_def.
     iExists γtl,γel,γh,γg,γn,γwl,γsl,γq. iExists TL,EL,WL,_,elast,[]. iFrame. iFrame "EL✓ ELEMS KEYS".
     rewrite big_sepL_nil. iPureIntro. split_and!; try done.
@@ -3910,6 +4037,43 @@ Proof.
     rewrite big_sepS_singleton. iExists elast. iFrame "EL@e". done.
   - iFrame "e✓eV".
   - rewrite OmoSnap_eq /OmoSnap_def. iExists γtl,γel,γh,γg,γn,γwl,γsl,γq. iExists 0,elast. iFrame "EL@e KEY SL@0". iPureIntro. split_and!; try done.
+Qed.
+
+(* special version of `OmoAuth_alloc_Gname` that does not require prior Token. This is used by append-only-location *)
+Lemma OmoAuth_alloc_Gname_no_Token eV st γx (e := 0%nat) (omo := omo_append_w [] e []) `{Interpretable eventT absStateT} :
+  step e eV init st → eV.(eview) = {[e]} →
+  ⊢ |==>
+  ∃ γe γs,
+    OmoHbToken γe γs [eV] omo [st] e _ ∗
+    @{eV.(sync)} OmoEview γe {[e]} ∗
+    OmoEinfo γe e eV ∗
+    OmoSnap γe γs e st ∗
+    OmoGname γe γx ∗
+    OmoTokenW γe e.
+Proof.
+  iIntros "%STEP %EVIEW".
+  iMod (OmoAuth_alloc_Gname_no_Token_cofinite ∅) as (γe γs) "[_ H]"; [done..|].
+  iModIntro. iExists _,_. iFrame "H".
+Qed.
+
+
+(* special version of `OmoAuth_alloc_cofinite` that does not require Token, used by append-only-location *)
+Lemma OmoAuth_alloc_no_Token_cofinite (G : gset gname) eV st (e := 0%nat) (omo := omo_append_w [] e []) `{Interpretable eventT absStateT} :
+  step e eV init st → eV.(eview) = {[e]} →
+  ⊢ |==>
+  ∃ γe γs, ⌜ γe ∉ G ⌝ ∗
+    OmoHbToken γe γs [eV] omo [st] e _ ∗
+    @{eV.(sync)} OmoEview γe {[e]} ∗
+    OmoEinfo γe e eV ∗
+    OmoSnap γe γs e st ∗
+    OmoTokenW γe e.
+Proof.
+  iIntros "%STEP %EVIEW".
+
+  (* allocate dummy [own] to get dummy gname *)
+  iMod (own_alloc (to_agree false)) as (γx) "#Hγx"; [done|].
+  iMod (OmoAuth_alloc_Gname_no_Token_cofinite G _ _ γx) as (??) "(H1 & H2 & H3 & H4 & H5 & H6 & H7)"; [done|done|].
+  iModIntro. iExists γe,γs. iFrame.
 Qed.
 
 (* special version of `OmoAuth_alloc` that does not require Token, used by append-only-location *)
@@ -4029,7 +4193,7 @@ Proof.
     iApply big_sepL_app. iFrame "BIGes". rewrite big_sepL_singleton. iExists neinfo. iFrame "EL@en". rewrite EQqg. done. }
 
   iAssert (OmoEq γe e en)%I with "[-]" as "#e=en".
-  { rewrite OmoEq_eq. iExists γtl,γel,γh,γg,γn,einfo,neinfo. iSplit; [done|]. iFrame "#". }
+  { rewrite OmoEq_eq. iExists γtl,γel,γh,γg,γn,einfo,neinfo. iSplit; [done|]. iFrame "EL@e EL@en". }
 
   iAssert (OmoEinfo γe en eV)%I with "[-]" as "#en✓eV".
   { rewrite OmoEinfo_eq. iExists γtl,γel,γh,γg,γn,eV.(type),neinfo. iFrame "#". iSplit; [done|repeat iSplit].
@@ -4050,7 +4214,7 @@ Proof.
   iModIntro. iExists gen. iFrame "RCOMMIT en✓eV e=en". iSplitL; [|repeat iSplit].
   - rewrite OmoHbToken_eq. iExists γtl,γel,γh,γg,γn,γwl,γsl,γq. iExists TL',EL',WL,QM. iExists neinfo,[].
     iFrame. rewrite big_sepL_nil. replace (take (length EL' - 1) EL') with EL; last first.
-    { subst EL'. rewrite app_length /= Nat.add_sub take_app. done. }
+    { subst EL'. rewrite app_length /= Nat.add_sub take_app_length. done. }
     iFrame "EL✓ ELEMS' KEYS". iPureIntro. subst EL' TL' E'. rewrite !app_length /=. split_and!; try done.
     + rewrite EQlenTL. done.
     + rewrite EQlenEL. done.
@@ -4084,7 +4248,7 @@ Proof.
 Qed.
 
 (* no Token version of `OmoAuth_insert_ro_gen` *)
-Lemma OmoAuth_insert_ro_gen_no_Token γe γe' γs E omo stlist Vb M eV (gen : nat) st (e := length E) `{Interpretable eventT absStateT} :
+Lemma OmoAuth_insert_ro_gen_no_Token γe γs E omo stlist Vb M eV (gen : nat) st (e := length E) `{Interpretable eventT absStateT} :
   OmoAuth γe γs 1 E omo stlist _ -∗
   @{Vb} OmoEview γe M -∗
   ⌜ stlist !! gen = Some st
@@ -4234,7 +4398,7 @@ Proof.
         iDestruct "⊒M" as (?????) "[[%Hγe'' %NEmp'] BIG]". encode_agree Hγe.
         rewrite big_sepS_elem_of; [|exact IN']. iDestruct "BIG" as (einfo'') "[EL@e'' _]".
         rewrite view_at_objective_iff.
-        iExists γtl,γel,γh,γg,γn,einfo'',einfo. iFrame "#". iSplit; [done|].
+        iExists γtl,γel,γh,γg,γn,einfo'',einfo. iFrame "EL@e'' EL@e". iSplit; [done|].
 
         iAssert (∃ i winfo, ⌜ WL' !! i = Some winfo ∧ winfo.2 = einfo''.1.2 ⌝)%I with "[-]" as %(i & winfo & Hwinfo & EQ).
         { iDestruct (mono_list_auth_idx_lookup with "EL● EL@e''") as %LOOKUP.
@@ -4271,7 +4435,7 @@ Proof.
   iModIntro. iFrame "WCOMMIT e✓eV". iSplitL; [|repeat iSplit].
   - rewrite OmoHbToken_eq. iExists γtl,γel,γh,γg,γn,γwl,γsl,γq. iExists TL',EL',WL',QM',einfo,[].
     iFrame. replace (take (length EL' - 1) EL') with EL; last first.
-    { subst EL'. rewrite app_length /= Nat.add_sub take_app. done. }
+    { subst EL'. rewrite app_length /= Nat.add_sub take_app_length. done. }
     iFrame "EL✓ ELEMS' KEYS'". rewrite big_sepL_nil. iPureIntro. split_and!; try done.
     + subst E' TL'. rewrite !app_length EQlenTL /=. done.
     + subst E' EL'. rewrite !app_length /=. lia.
@@ -4548,7 +4712,7 @@ Proof.
         iDestruct "⊒M" as (?????) "[[%Hγe'' %NEmp'] BIG]". encode_agree Hγe.
         rewrite big_sepS_elem_of; [|exact IN']. iDestruct "BIG" as (einfo'') "[EL@e'' _]".
         rewrite view_at_objective_iff.
-        iExists γtl,γel,γh,γg,γn,einfo'',einfo. iFrame "#". iSplit; [done|].
+        iExists γtl,γel,γh,γg,γn,einfo'',einfo. iFrame "EL@e'' EL@e". iSplit; [done|].
 
         have EQlen : length (take (gen + 1) WL) = gen + 1.
           { rewrite take_length Nat.min_l; [done|]. apply lookup_lt_Some in Hwinfor. lia. }
@@ -4602,7 +4766,7 @@ Proof.
   iModIntro. iExists γs'. iFrame "WCOMMIT e✓eV". iSplitL.
   - rewrite OmoHbToken_eq. iExists γtl,γel,γh,γg,γn,γwl',γsl',γq'. iExists TL',EL',WL',QM',einfo,[].
     replace (take (length EL' - 1) EL') with EL; last first.
-    { subst EL'. rewrite app_length /= Nat.add_sub take_app. done. }
+    { subst EL'. rewrite app_length /= Nat.add_sub take_app_length. done. }
     iFrame. iFrame "ELEMS' KEYS'". rewrite big_sepL_nil. iPureIntro. split_and!; try done.
     + subst E' TL'. rewrite !app_length /=. lia.
     + subst E' EL'. rewrite !app_length /=. lia.
@@ -4705,7 +4869,7 @@ Proof.
   { subst e. rewrite last_lookup in LASTEL. replace (Init.Nat.pred (length EL)) with (length EL - 1) in LASTEL by lia.
     rewrite LASTEL in LOOKUP. inversion LOOKUP. done. }
   subst einfo. iModIntro. iSplitL.
-  - repeat iExists _. iFrame "∗#". rewrite big_sepL_singleton. iSplitL; [done|]. iSplitL; [|done].
+  - repeat iExists _. iFrame. iFrame "ELEMS KEYS BIG". rewrite big_sepL_singleton. iSplitL; [done|]. iSplitL; [|done].
     iExists γe',e',γtl',γel',γh',γg',γn',einfo'. iFrame "#". rewrite -Hdv.
     rewrite !view_at_unfold !monPred_at_in. iDestruct "⊒OUT" as %?. done.
   - iExists γtl,γel,γh,γg,γn. iExists γtl',γel',γh',γg',γn'. iExists elast,einfo',GL'. iFrame "#".
@@ -4735,7 +4899,7 @@ Proof.
   { subst e. rewrite last_lookup in LASTEL. replace (Init.Nat.pred (length EL)) with (length EL - 1) in LASTEL by lia.
     rewrite LASTEL in LOOKUP. inversion LOOKUP. done. }
   subst einfo. iModIntro. iSplitL.
-  - repeat iExists _. iFrame "∗#". rewrite big_sepL_singleton. iSplitL; [done|]. iSplitL; [|done].
+  - repeat iExists _. iFrame. iFrame "ELEMS KEYS BIG". rewrite big_sepL_singleton. iSplitL; [done|]. iSplitL; [|done].
     iExists γe'',e'',γtl'',γel'',γh'',γg'',γn'',einfo''. iFrame "#". iPureIntro. split_and!; try done. solve_lat.
   - iExists γtl,γel,γh,γg,γn. iExists γtl'',γel'',γh'',γg'',γn''. iExists elast,einfo'',GL'. iFrame "#". iPureIntro. split_and!; try done; [|solve_lat].
     apply elem_of_list_lookup. exists (length GL). by rewrite lookup_app_1_eq.
@@ -4851,7 +5015,7 @@ Proof.
   { rewrite lookup_gset_to_gmap_None. done. }
   rewrite -gset_to_gmap_union_singleton.
   iModIntro. iFrame "∗#". iSplit.
-  - iApply big_sepS_union; [set_solver|]. rewrite big_sepS_singleton. iFrame "#". iExists e2'. done.
+  - iApply big_sepS_union; [set_solver|]. rewrite big_sepS_singleton. iFrame "#".
   - iModIntro. iIntros "%e3 %e4 %e3' %e4' [%IN3 %IN4] #e3↦e3' #e4↦e4' #e3'≤e4'".
     destruct (decide (e3 = e2)) as [->|NE3]; destruct (decide (e4 = e2)) as [->|NE4].
     + iDestruct (OmoEq_get_from_CW with "e2↦e2'") as "[#e2=e2 _]".
@@ -4932,7 +5096,7 @@ Proof.
   { rewrite lookup_gset_to_gmap_None. done. }
   rewrite -gset_to_gmap_union_singleton.
   iModIntro. iFrame "∗#". iSplit.
-  - iApply big_sepS_union; [set_solver|]. rewrite big_sepS_singleton. iFrame "#". iExists e2'. done.
+  - iApply big_sepS_union; [set_solver|]. rewrite big_sepS_singleton. iFrame "#".
   - iModIntro. iIntros "%e3 %e4 %e3'' %e4' [%IN3 %IN4] #e3↦e3' #e4↦e4' #e3'≤e4'".
     destruct (decide (e3 = e2)) as [->|NE3]; destruct (decide (e4 = e2)) as [->|NE4].
     + iDestruct (OmoEq_get_from_CW with "e2↦e2'") as "[#e2=e2 _]".
@@ -5002,7 +5166,7 @@ Proof.
   { subst e. rewrite last_lookup in LASTEL. replace (Init.Nat.pred (length EL)) with (length EL - 1) in LASTEL by lia.
     rewrite LASTEL in LOOKUP. inversion LOOKUP. done. }
   subst einfo. iModIntro. iSplitL.
-  - repeat iExists _. iFrame "∗#". rewrite big_sepL_singleton. iSplitL; [done|]. iSplitL; [|done].
+  - repeat iExists _. iFrame. iFrame "ELEMS KEYS BIG". rewrite big_sepL_singleton. iSplitL; [done|]. iSplitL; [|done].
     iExists γe',e',γtl0,γel0,γh0,γg0,γn0,einfo0. iFrame "#". rewrite -Hdv -Hdv'. done.
   - iExists γtl,γel,γh,γg,γn. iExists γtl0,γel0,γh0,γg0,γn0. iExists elast,einfo0,GL'. iFrame "#". rewrite -Hdv -Hdv'. iPureIntro. split_and!; try done.
     apply elem_of_list_lookup. exists (length GL). by rewrite lookup_app_1_eq.
@@ -5048,23 +5212,22 @@ Proof.
         iDestruct (OmoCW_agree_2 with "e↦e' en↦en'") as %[_ <-]. done. }
       iApply (OmoLt_get with "M'●"); try done. simpl. apply lookup_omo_lt_Some in Heidx'. done. }
 
-  iModIntro. iFrame "∗#". rewrite big_sepS_union; [|set_solver]. rewrite big_sepS_singleton. iFrame "#". iSplit.
-  - iExists e'. iFrame "#".
-  - iModIntro. iIntros "%e1 %e2 %e1' %e2' [%IN1 %IN2] #e1↦e1' #e2↦e2' #e1'≤e2'".
-    destruct (decide (e1 = e)) as [->|NE1]; destruct (decide (e2 = e)) as [->|NE2].
-    + iDestruct (OmoEq_get_from_CW with "e↦e'") as "[e=e _]". by iApply OmoLe_get_from_Eq.
-    + have IN2' : e2 ∈ M by set_solver.
-      iDestruct (OmoCW_agree_1 with "e↦e' e1↦e1'") as %[_ <-].
-      iDestruct ("COND'" $! e2 with "[]") as (?) "(e2↦e2'' & e2≤e & e2'<e')"; [done|].
-      iDestruct (OmoCW_agree_1 with "e2↦e2' e2↦e2''") as %[_ <-].
-      by iDestruct (OmoLe_Lt_contra with "e1'≤e2' e2'<e'") as "?".
-    + have IN1' : e1 ∈ M by set_solver.
-      iDestruct (OmoCW_agree_1 with "e↦e' e2↦e2'") as %[_ <-].
-      iDestruct ("COND'" $! e1 with "[]") as (?) "(e1↦e1'' & e1≤e & e1'≤e')"; [done|].
-      iDestruct (OmoCW_agree_1 with "e1↦e1' e1↦e1''") as %[_ <-]. done.
-    + have IN1' : e1 ∈ M by set_solver.
-      have IN2' : e2 ∈ M by set_solver.
-      iDestruct ("COND" with "[] e1↦e1' e2↦e2' e1'≤e2'") as "?"; done.
+  iModIntro. iFrame "∗#". rewrite big_sepS_union; [|set_solver]. rewrite big_sepS_singleton. iFrame "#".
+  iModIntro. iIntros "%e1 %e2 %e1' %e2' [%IN1 %IN2] #e1↦e1' #e2↦e2' #e1'≤e2'".
+  destruct (decide (e1 = e)) as [->|NE1]; destruct (decide (e2 = e)) as [->|NE2].
+  + iDestruct (OmoEq_get_from_CW with "e↦e'") as "[e=e _]". by iApply OmoLe_get_from_Eq.
+  + have IN2' : e2 ∈ M by set_solver.
+    iDestruct (OmoCW_agree_1 with "e↦e' e1↦e1'") as %[_ <-].
+    iDestruct ("COND'" $! e2 with "[]") as (?) "(e2↦e2'' & e2≤e & e2'<e')"; [done|].
+    iDestruct (OmoCW_agree_1 with "e2↦e2' e2↦e2''") as %[_ <-].
+    by iDestruct (OmoLe_Lt_contra with "e1'≤e2' e2'<e'") as "?".
+  + have IN1' : e1 ∈ M by set_solver.
+    iDestruct (OmoCW_agree_1 with "e↦e' e2↦e2'") as %[_ <-].
+    iDestruct ("COND'" $! e1 with "[]") as (?) "(e1↦e1'' & e1≤e & e1'≤e')"; [done|].
+    iDestruct (OmoCW_agree_1 with "e1↦e1' e1↦e1''") as %[_ <-]. done.
+  + have IN1' : e1 ∈ M by set_solver.
+    have IN2' : e2 ∈ M by set_solver.
+    iDestruct ("COND" with "[] e1↦e1' e2↦e2' e1'≤e2'") as "?"; done.
 Qed.
 
 Lemma CWMono_insert_last_last_from_HbToken_1 eidx γe γe' γm γs γs' q' (E : historyT1) (E' : historyT2) omo omo' stlist stlist' M e e' e'' `{Interpretable eventT1 absStateT1} `{Interpretable eventT2 absStateT2} :
@@ -5106,23 +5269,22 @@ Proof.
         iDestruct (OmoCW_agree_2 with "e↦e' en↦en'") as %[_ <-]. done. }
       iApply (OmoLt_get with "M'●"); try done. simpl. apply lookup_omo_lt_Some in Heidx'. done. }
 
-  iModIntro. iFrame "∗#". rewrite big_sepS_union; [|set_solver]. rewrite big_sepS_singleton. iFrame "#". iSplit.
-  - iExists e'. iFrame "#".
-  - iModIntro. iIntros "%e1 %e2 %e1' %e2' [%IN1 %IN2] #e1↦e1' #e2↦e2' #e1'≤e2'".
-    destruct (decide (e1 = e)) as [->|NE1]; destruct (decide (e2 = e)) as [->|NE2].
-    + iDestruct (OmoEq_get_from_CW with "e↦e'") as "[e=e _]". by iApply OmoLe_get_from_Eq.
-    + have IN2' : e2 ∈ M by set_solver.
-      iDestruct (OmoCW_agree_1 with "e↦e' e1↦e1'") as %[_ <-].
-      iDestruct ("COND'" $! e2 with "[]") as (?) "(e2↦e2'' & e2≤e & e2'<e')"; [done|].
-      iDestruct (OmoCW_agree_1 with "e2↦e2' e2↦e2''") as %[_ <-].
-      by iDestruct (OmoLe_Lt_contra with "e1'≤e2' e2'<e'") as "?".
-    + have IN1' : e1 ∈ M by set_solver.
-      iDestruct (OmoCW_agree_1 with "e↦e' e2↦e2'") as %[_ <-].
-      iDestruct ("COND'" $! e1 with "[]") as (?) "(e1↦e1'' & e1≤e & e1'≤e')"; [done|].
-      iDestruct (OmoCW_agree_1 with "e1↦e1' e1↦e1''") as %[_ <-]. done.
-    + have IN1' : e1 ∈ M by set_solver.
-      have IN2' : e2 ∈ M by set_solver.
-      iDestruct ("COND" with "[] e1↦e1' e2↦e2' e1'≤e2'") as "?"; done.
+  iModIntro. iFrame "∗#". rewrite big_sepS_union; [|set_solver]. rewrite big_sepS_singleton. iFrame "#".
+  iModIntro. iIntros "%e1 %e2 %e1' %e2' [%IN1 %IN2] #e1↦e1' #e2↦e2' #e1'≤e2'".
+  destruct (decide (e1 = e)) as [->|NE1]; destruct (decide (e2 = e)) as [->|NE2].
+  + iDestruct (OmoEq_get_from_CW with "e↦e'") as "[e=e _]". by iApply OmoLe_get_from_Eq.
+  + have IN2' : e2 ∈ M by set_solver.
+    iDestruct (OmoCW_agree_1 with "e↦e' e1↦e1'") as %[_ <-].
+    iDestruct ("COND'" $! e2 with "[]") as (?) "(e2↦e2'' & e2≤e & e2'<e')"; [done|].
+    iDestruct (OmoCW_agree_1 with "e2↦e2' e2↦e2''") as %[_ <-].
+    by iDestruct (OmoLe_Lt_contra with "e1'≤e2' e2'<e'") as "?".
+  + have IN1' : e1 ∈ M by set_solver.
+    iDestruct (OmoCW_agree_1 with "e↦e' e2↦e2'") as %[_ <-].
+    iDestruct ("COND'" $! e1 with "[]") as (?) "(e1↦e1'' & e1≤e & e1'≤e')"; [done|].
+    iDestruct (OmoCW_agree_1 with "e1↦e1' e1↦e1''") as %[_ <-]. done.
+  + have IN1' : e1 ∈ M by set_solver.
+    have IN2' : e2 ∈ M by set_solver.
+    iDestruct ("COND" with "[] e1↦e1' e2↦e2' e1'≤e2'") as "?"; done.
 Qed.
 
 Lemma CWMono_insert_last_last_from_HbToken_2 eidx γe γe' γm γs γs' q (E : historyT1) (E' : historyT2) omo omo' stlist stlist' M e e' e'' `{Interpretable eventT1 absStateT1} `{Interpretable eventT2 absStateT2} :
@@ -5164,23 +5326,22 @@ Proof.
         iDestruct (OmoCW_agree_2 with "e↦e' en↦en'") as %[_ <-]. done. }
       iApply (OmoLt_get_from_HbToken with "M'●"); try done. simpl. apply lookup_omo_lt_Some in Heidx'. done. }
 
-  iModIntro. iFrame "∗#". rewrite big_sepS_union; [|set_solver]. rewrite big_sepS_singleton. iFrame "#". iSplit.
-  - iExists e'. iFrame "#".
-  - iModIntro. iIntros "%e1 %e2 %e1' %e2' [%IN1 %IN2] #e1↦e1' #e2↦e2' #e1'≤e2'".
-    destruct (decide (e1 = e)) as [->|NE1]; destruct (decide (e2 = e)) as [->|NE2].
-    + iDestruct (OmoEq_get_from_CW with "e↦e'") as "[e=e _]". by iApply OmoLe_get_from_Eq.
-    + have IN2' : e2 ∈ M by set_solver.
-      iDestruct (OmoCW_agree_1 with "e↦e' e1↦e1'") as %[_ <-].
-      iDestruct ("COND'" $! e2 with "[]") as (?) "(e2↦e2'' & e2≤e & e2'<e')"; [done|].
-      iDestruct (OmoCW_agree_1 with "e2↦e2' e2↦e2''") as %[_ <-].
-      by iDestruct (OmoLe_Lt_contra with "e1'≤e2' e2'<e'") as "?".
-    + have IN1' : e1 ∈ M by set_solver.
-      iDestruct (OmoCW_agree_1 with "e↦e' e2↦e2'") as %[_ <-].
-      iDestruct ("COND'" $! e1 with "[]") as (?) "(e1↦e1'' & e1≤e & e1'≤e')"; [done|].
-      iDestruct (OmoCW_agree_1 with "e1↦e1' e1↦e1''") as %[_ <-]. done.
-    + have IN1' : e1 ∈ M by set_solver.
-      have IN2' : e2 ∈ M by set_solver.
-      iDestruct ("COND" with "[] e1↦e1' e2↦e2' e1'≤e2'") as "?"; done.
+  iModIntro. iFrame "∗#". rewrite big_sepS_union; [|set_solver]. rewrite big_sepS_singleton. iFrame "#".
+  iModIntro. iIntros "%e1 %e2 %e1' %e2' [%IN1 %IN2] #e1↦e1' #e2↦e2' #e1'≤e2'".
+  destruct (decide (e1 = e)) as [->|NE1]; destruct (decide (e2 = e)) as [->|NE2].
+  + iDestruct (OmoEq_get_from_CW with "e↦e'") as "[e=e _]". by iApply OmoLe_get_from_Eq.
+  + have IN2' : e2 ∈ M by set_solver.
+    iDestruct (OmoCW_agree_1 with "e↦e' e1↦e1'") as %[_ <-].
+    iDestruct ("COND'" $! e2 with "[]") as (?) "(e2↦e2'' & e2≤e & e2'<e')"; [done|].
+    iDestruct (OmoCW_agree_1 with "e2↦e2' e2↦e2''") as %[_ <-].
+    by iDestruct (OmoLe_Lt_contra with "e1'≤e2' e2'<e'") as "?".
+  + have IN1' : e1 ∈ M by set_solver.
+    iDestruct (OmoCW_agree_1 with "e↦e' e2↦e2'") as %[_ <-].
+    iDestruct ("COND'" $! e1 with "[]") as (?) "(e1↦e1'' & e1≤e & e1'≤e')"; [done|].
+    iDestruct (OmoCW_agree_1 with "e1↦e1' e1↦e1''") as %[_ <-]. done.
+  + have IN1' : e1 ∈ M by set_solver.
+    have IN2' : e2 ∈ M by set_solver.
+    iDestruct ("COND" with "[] e1↦e1' e2↦e2' e1'≤e2'") as "?"; done.
 Qed.
 
 Lemma CWMono_insert_last_last_from_HbToken_3 eidx γe γe' γm γs γs' (E : historyT1) (E' : historyT2) omo omo' stlist stlist' M e e' e'' e''' `{Interpretable eventT1 absStateT1} `{Interpretable eventT2 absStateT2} :
@@ -5222,23 +5383,22 @@ Proof.
         iDestruct (OmoCW_agree_2 with "e↦e' en↦en'") as %[_ <-]. done. }
       iApply (OmoLt_get_from_HbToken with "M'●"); try done. simpl. apply lookup_omo_lt_Some in Heidx'. done. }
 
-  iModIntro. iFrame "∗#". rewrite big_sepS_union; [|set_solver]. rewrite big_sepS_singleton. iFrame "#". iSplit.
-  - iExists e'. iFrame "#".
-  - iModIntro. iIntros "%e1 %e2 %e1' %e2' [%IN1 %IN2] #e1↦e1' #e2↦e2' #e1'≤e2'".
-    destruct (decide (e1 = e)) as [->|NE1]; destruct (decide (e2 = e)) as [->|NE2].
-    + iDestruct (OmoEq_get_from_CW with "e↦e'") as "[e=e _]". by iApply OmoLe_get_from_Eq.
-    + have IN2' : e2 ∈ M by set_solver.
-      iDestruct (OmoCW_agree_1 with "e↦e' e1↦e1'") as %[_ <-].
-      iDestruct ("COND'" $! e2 with "[]") as (?) "(e2↦e2'' & e2≤e & e2'<e')"; [done|].
-      iDestruct (OmoCW_agree_1 with "e2↦e2' e2↦e2''") as %[_ <-].
-      by iDestruct (OmoLe_Lt_contra with "e1'≤e2' e2'<e'") as "?".
-    + have IN1' : e1 ∈ M by set_solver.
-      iDestruct (OmoCW_agree_1 with "e↦e' e2↦e2'") as %[_ <-].
-      iDestruct ("COND'" $! e1 with "[]") as (?) "(e1↦e1'' & e1≤e & e1'≤e')"; [done|].
-      iDestruct (OmoCW_agree_1 with "e1↦e1' e1↦e1''") as %[_ <-]. done.
-    + have IN1' : e1 ∈ M by set_solver.
-      have IN2' : e2 ∈ M by set_solver.
-      iDestruct ("COND" with "[] e1↦e1' e2↦e2' e1'≤e2'") as "?"; done.
+  iModIntro. iFrame "∗#". rewrite big_sepS_union; [|set_solver]. rewrite big_sepS_singleton. iFrame "#".
+  iModIntro. iIntros "%e1 %e2 %e1' %e2' [%IN1 %IN2] #e1↦e1' #e2↦e2' #e1'≤e2'".
+  destruct (decide (e1 = e)) as [->|NE1]; destruct (decide (e2 = e)) as [->|NE2].
+  + iDestruct (OmoEq_get_from_CW with "e↦e'") as "[e=e _]". by iApply OmoLe_get_from_Eq.
+  + have IN2' : e2 ∈ M by set_solver.
+    iDestruct (OmoCW_agree_1 with "e↦e' e1↦e1'") as %[_ <-].
+    iDestruct ("COND'" $! e2 with "[]") as (?) "(e2↦e2'' & e2≤e & e2'<e')"; [done|].
+    iDestruct (OmoCW_agree_1 with "e2↦e2' e2↦e2''") as %[_ <-].
+    by iDestruct (OmoLe_Lt_contra with "e1'≤e2' e2'<e'") as "?".
+  + have IN1' : e1 ∈ M by set_solver.
+    iDestruct (OmoCW_agree_1 with "e↦e' e2↦e2'") as %[_ <-].
+    iDestruct ("COND'" $! e1 with "[]") as (?) "(e1↦e1'' & e1≤e & e1'≤e')"; [done|].
+    iDestruct (OmoCW_agree_1 with "e1↦e1' e1↦e1''") as %[_ <-]. done.
+  + have IN1' : e1 ∈ M by set_solver.
+    have IN2' : e2 ∈ M by set_solver.
+    iDestruct ("COND" with "[] e1↦e1' e2↦e2' e1'≤e2'") as "?"; done.
 Qed.
 
 End omo_specific_2_lemma.

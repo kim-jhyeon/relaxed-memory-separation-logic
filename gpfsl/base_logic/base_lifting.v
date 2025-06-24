@@ -7,7 +7,7 @@ From gpfsl.base_logic Require Export history vprop na meta_data.
 
 Require Import iris.prelude.options.
 
-Local Hint Constructors head_step bin_op_eval un_op_eval lit_eq lit_neq : core.
+Local Hint Constructors base_step bin_op_eval un_op_eval lit_eq lit_neq : core.
 
 Class AsRec (e : expr) (f : binder) (xl : list binder) (erec : expr) :=
   as_rec : e = Rec f xl erec.
@@ -43,10 +43,10 @@ Local Ltac solve_exec_safe :=
   intros; destruct_and?; subst; eexists _, _, []; do 2 econstructor;
   simpl; eauto with lia.
 Local Ltac solve_exec_puredet :=
-  simpl; intros; destruct_and?; inv_head_step; inv_bin_op_eval;
+  simpl; intros; destruct_and?; inv_base_step; inv_bin_op_eval;
   inv_un_op_eval; inv_lit; done.
 Local Ltac solve_pure_exec :=
-  intros ?; apply nsteps_once, pure_head_step_pure_step;
+  intros ?; apply nsteps_once, pure_base_step_pure_step;
     constructor; [ solve_exec_safe | solve_exec_puredet ].
 
 Global Instance pure_rec e f xl erec erec' el 𝓥 :
@@ -72,13 +72,17 @@ Global Instance pure_eq_int (n1 n2 : Z) 𝓥 :
   PureExec True 1 (#n1 = #n2 at 𝓥) (#(bool_decide (n1 = n2)) at 𝓥).
 Proof. case_bool_decide; solve_pure_exec. Qed.
 
-Global Instance pure_eq_loc_0_r (l : loc) 𝓥 :
+Global Instance pure_eq_loc_0_r (l : tagged_loc) 𝓥 :
   PureExec True 1 (#l = #0 at 𝓥) (#false at 𝓥).
 Proof. solve_pure_exec. Qed.
 
-Global Instance pure_eq_loc_0_l (l : loc) 𝓥 :
+Global Instance pure_eq_loc_0_l (l : tagged_loc) 𝓥 :
   PureExec True 1 (#0 = #l at 𝓥) (#false at 𝓥).
 Proof. solve_pure_exec. Qed.
+
+Global Instance pure_eq_loc (l1 l2 : tagged_loc) 𝓥 :
+  PureExec True 1 (#l1 = #l2 at 𝓥) (#(bool_decide (l1 = l2)) at 𝓥).
+Proof. case_bool_decide; solve_pure_exec. Qed.
 
 Global Instance pure_plus (z1 z2 : Z) 𝓥 :
   PureExec True 1 (#z1 + #z2 at 𝓥) (#(z1 + z2) at 𝓥).
@@ -110,6 +114,10 @@ Proof. solve_pure_exec. Qed.
 
 Global Instance pure_offset (l : loc) (z : Z) 𝓥 :
   PureExec True 1 (#l +ₗ #z at 𝓥) (#(l >> Z.to_nat z) at 𝓥).
+Proof. rewrite /loc_to_tagged_loc. solve_pure_exec. Qed.
+
+Global Instance pure_tag (ol : option loc) (t1 t2 : Z) 𝓥 :
+  PureExec True 1 ((#(ol &ₜ t1) `tag` #t2) at 𝓥) (#(ol &ₜ t2) at 𝓥).
 Proof. solve_pure_exec. Qed.
 
 Global Instance pure_case (i : Z) e el 𝓥 :
@@ -129,6 +137,10 @@ Global Instance pure_uminus (z : Z) 𝓥 :
   PureExec True 1 (UnOp MinusUnOp #z at 𝓥) (#(-z) at 𝓥).
 Proof. solve_pure_exec. Qed.
 
+Global Instance pure_loadtag (ol : option loc) (t : Z) 𝓥 :
+  PureExec True 1 (UnOp LoadTagOp #(ol &ₜ t) at 𝓥) (#t at 𝓥).
+Proof. solve_pure_exec. Qed.
+
 (* Stateful reductions *)
 Lemma iwp_alloc E n 𝓥:
   ↑histN ⊆ E → 0 < n →
@@ -139,17 +151,20 @@ Lemma iwp_alloc E n 𝓥:
       ∗ (l ↦∗ repeat #☠ (Z.to_nat n)
       ∗ [∗ list] i ∈ seq 0 (Z.to_nat n), meta_token (l >> i) ⊤) 𝓥'.(cur) }}}.
 Proof.
-  iIntros (SUB ? Φ) ">Seen HΦ". iApply wp_lift_atomic_head_step_no_fork; auto.
+  iIntros (SUB ? Φ) ">Seen HΦ". iApply wp_lift_atomic_base_step_no_fork; auto.
   iIntros (σ1 ? κ κs ?) "Hσ".
   iMod (hist_interp_seen_wf _ _ _ SUB with "Hσ Seen") as "[Hσ [%WF %HC]]".
   iModIntro. iSplit; [iPureIntro|iNext].
-  - destruct (alloc_fresh_head_step n _ _ HC) as [σ2 [𝓥2 STEP]]; first done.
+  - destruct (alloc_fresh_base_step n _ _ HC) as [σ2 [𝓥2 STEP]]; first done.
     econstructor. do 3 eexists. exact STEP.
-  - iIntros (v2 σ2 efs Hstep) "_"; inv_head_step.
+  - iIntros (v2 σ2 efs Hstep) "_"; inv_base_step.
     (* accessing hist_ctx *)
     iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
+    rename select (drf_post _ _ _ _ _) into DRFPost.
+    rename select (lbl_machine_step _ _ _ _ _ _ _ _ _) into PStep.
+    rename select (option positive) into ot.
     have ?: ot = None by inversion DRFPost. subst ot.
-    iMod (hist_ctx_alloc _ (mkGB 𝓢' 𝓝' M') _ _ _ _ _ PStep with "Hσ")
+    iMod (hist_ctx_alloc _ (mkGB _ _ _) _ _ _ _ _ PStep with "Hσ")
       as "(Hσ' & hF & Hists & Hars & Haws & Hnas & Seen' & Ext)";
       eauto; first by apply WF.
     iMod ("HClose" with "Hσ'") as "$".
@@ -158,11 +173,13 @@ Proof.
     have Eqn: Pos.to_nat (Z.to_pos n) = Z.to_nat n
       by rewrite -Z2Nat.inj_pos Z2Pos.id.
     rewrite Eqn. iFrame.
-    inversion_clear PStep. rewrite Eqn /= in ALLOC.
+    inversion_clear PStep.
+    rename select (alloc_step _ _ _ _ _ _ _) into ALLOC.
+    rewrite Eqn /= in ALLOC.
     rewrite cell_list_fmap big_sepL_fmap /=.
     rewrite (_:∀ n l, (l ↦∗{1} repeat #☠ n) ⊣⊢
        [∗ list] k↦_ ∈ seq 0 n, ((l >> k) ↦ #☠)); last first.
-    { clear. induction n=>/= l.
+    { clear. intros n. induction n as [|n IHn]=>/= l.
       - rewrite own_loc_na_vec_nil. iSplit; auto.
       - rewrite own_loc_na_vec_cons shift_0 IHn. f_equiv.
         rewrite -!(big_sepL_fmap (λ _ : nat, tt) (λ _ _, (_ ↦ #☠)%I)). f_equiv.
@@ -174,6 +191,7 @@ Proof.
     rewrite -4!big_sepL_sep monPred_at_big_sepL.
     iApply (big_sepL_mono with "Hists").
     move => n1 n2 /lookup_seq [/= -> Lt].
+    rename select (list message) into 𝑚s.
     destruct (lookup_lt_is_Some_2 𝑚s n1) as [𝑚 Eq𝑚];
       first by rewrite (alloc_step_length _ _ _ _ _ _ _ ALLOC).
     rewrite -(alloc_step_loc_eq _ _ _ _ _ _ _ ALLOC _ _ Eq𝑚)
@@ -186,14 +204,14 @@ Proof.
     + iExists ∅,∅,∅. iFrame. iPureIntro.
       split; last split; [done| |split]; last split.
       * eexists (mto 𝑚), (mbase 𝑚). split; [by rewrite lookup_insert|].
-        rewrite EqVal. split; [done|]. inversion ALLOC.
+        rewrite EqVal. split; [done|]. inversion ALLOC as [?? MEMALL VALL].
         apply (alloc_helper_cur_sqsubseteq _ _ _ VALL), elem_of_list_lookup.
         by eexists.
       * eapply alloc_helper_aread_ids; [by inversion ALLOC|].
         by eapply elem_of_list_lookup_2.
       * eapply alloc_helper_awrite_ids; [by inversion ALLOC|].
         by eapply elem_of_list_lookup_2.
-      * exists 𝓥'.(cur); split; [|done].
+      * eexists (cur _); split; [|done].
         eapply alloc_helper_nread_ids; [by inversion ALLOC|].
         by eapply elem_of_list_lookup_2.
     + iPureIntro. rewrite EqVal. split; [constructor|].
@@ -207,7 +225,7 @@ Lemma iwp_free E (n : Z) (l: loc) 𝓥 :
   {{{ 𝓥', RET #☠ at 𝓥'; ⌜𝓥 ⊑ 𝓥'⌝ ∗ seen 𝓥' }}}.
 Proof.
   iIntros (SUB ? Φ) "(>Seen & >Hmt & >Hf) HΦ".
-  iApply wp_lift_atomic_head_step_no_fork; auto.
+  iApply wp_lift_atomic_base_step_no_fork; auto.
   iIntros (σ1 ? κ κs ?) "Hσ".
   (* accessing hist_ctx *)
   iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
@@ -223,17 +241,21 @@ Proof.
   (* done accessing hist_ctx *)
   iModIntro. iSplit.
   - iPureIntro.
-    destruct (dealloc_head_step (Z.to_nat n) l σ1 𝓥) as [σ2 [𝓥2 STEP]];
+    destruct (dealloc_base_step (Z.to_nat n) l σ1 𝓥) as [σ2 [𝓥2 STEP]];
       [| | |exact EQD| |apply WF|exact HC|done|..
        |econstructor; eexists; exists σ2, []; rewrite Z2Nat.id // in STEP;
           exact STEP]; move => ??; by apply PRE.
-  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_head_step.
+  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_base_step.
     (* accessing hist_ctx *)
     iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
+    rename select (drf_post _ _ _ _ _) into DRFPost.
+    lazymatch goal with [ X : context[drf_pre _ _ _ _] |- _] => rename X into DRFPre end.
+    rename select (lbl_machine_step _ _ _ _ _ _ _ _ _) into PStep.
+    rename select (option positive) into ot.
     have ?: ot = None by inversion DRFPost. subst ot.
-    iMod (hist_ctx_dealloc _ (mkGB 𝓢' 𝓝' M') _ _ _ _ _ PStep with "[$Hσ Hmt]")
+    iMod (hist_ctx_dealloc _ (mkGB _ _ _) _ _ _ _ _ PStep with "[$Hσ Hmt]")
       as "(Hσ' & seen' & Ext)"; [|done|done|apply WF|..|done| |].
-    { eapply (DRFPre _ _ []); eauto. }
+    { eapply (DRFPre _ _ []); try rewrite /loc_to_tagged_loc; eauto. }
     { rewrite /own_loc_vec monPred_at_big_sepL. iApply (big_sepL_mono with "Hmt").
       move => ??? /=. iDestruct 1 as (?????) "(_&_&_&_&_&?)".
       iExists _,_,_,_. by iFrame. }
@@ -242,16 +264,16 @@ Proof.
     iModIntro; iSplit; [done|]. iApply "HΦ". iFrame.
 Qed.
 
-Lemma read_head_reducible σ l q C o 𝓥:
+Lemma read_base_reducible σ l q C o 𝓥:
   alloc_local l C 𝓥.(cur) →
   (o = NonAtomic → σ.(na) !!aw l ⊑ 𝓥.(cur) !!aw l ∧ ∃ t m, C = {[t := m]}) →
-  seen 𝓥 -∗ hist_ctx σ -∗ hist l q%Qp C -∗ ⌜head_reducible (Read o #l at 𝓥)%E σ⌝.
+  seen 𝓥 -∗ hist_ctx σ -∗ hist l q%Qp C -∗ ⌜base_reducible (Read o #l at 𝓥)%E σ⌝.
 Proof.
   iIntros (ALLOC NASGL) "seen Hσ hist".
   iDestruct (hist_ctx_hist_allocated with "Hσ hist") as %MALLOC.
   iDestruct (hist_ctx_hist_cut with "Hσ hist") as %(Vc&LE&ta&Eqta&EqC&?&?&?&?).
   iDestruct (hist_ctx_seen_wf with "Hσ seen") as %(WF & HC). subst C.
-  destruct (read_head_step l o _ _ HC) as [σ2 [𝓥2 [v' STEP]]];
+  destruct (read_base_step l o _ _ HC) as [σ2 [𝓥2 [v' STEP]]];
     [apply WF|apply WF|exact MALLOC|done|..].
   - specialize (LE l). apply view_sqsubseteq in LE as [LE1 LE2].
       rewrite LE1 Eqta. by eapply alloc_local_cut.
@@ -285,7 +307,7 @@ Lemma iwp_read l q C rs ws o E Va 𝓥 :
               else ∀ Vna, na_local l rs Vna → na_local l (rs ∪ {[tr]}) (join Vna 𝓥'.(cur)))⌝ }}}.
 Proof.
   iIntros (ALLOC DRF NASGL SUB Φ) "(>seen & >hist & ana & Haw) HΦ".
-  iApply wp_lift_atomic_head_step_no_fork; first auto.
+  iApply wp_lift_atomic_base_step_no_fork; first auto.
   iIntros (σ1 ? κ κs ?) "Hσ".
   (* accessing hist_ctx *)
   iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
@@ -294,19 +316,23 @@ Proof.
     with "[Hσ Haw]" as %NA.
   { iIntros (?). subst o. simpl. iDestruct "Haw" as "(Haw & %)".
     by iDestruct (hist_ctx_atwrite_eq with "Hσ Haw") as %?. }
-  iDestruct (read_head_reducible _ _ _ _ o with "seen Hσ hist") as %?; [done|..].
+  iDestruct (read_base_reducible _ _ _ _ o with "seen Hσ hist") as %?; [done|..].
   { move => ISNA. specialize (NASGL ISNA). destruct (NA ISNA) as [ATL Eqws].
     split; [|done]. by rewrite Eqws. }
   iMod ("HClose" with "Hσ") as "Hσ".
   (* done accessing hist_ctx *)
   iModIntro; iSplit; [done|].
-  iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_head_step.
+  iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_base_step.
   (* accessing hist_ctx *)
   iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
   iDestruct (hist_ctx_read with "Hσ hist") as "#VS".
+  rename select (drf_post _ _ _ _ _) into DRFPost.
+  rename select (option positive) into ot.
+  rename select (list message) into 𝑚s.
+
   assert (∃ tr, ot = Some tr ∧ 𝑚s = []) as [tr [? ?]].
   { inversion_clear DRFPost. by eexists. } subst ot 𝑚s.
-  iDestruct ("VS" $! (mkGB 𝓢' 𝓝' M') with "[%] ana") as "{VS} [FACTS VS]"; [done|].
+  iDestruct ("VS" $! (mkGB _ _ _) with "[%] ana") as "{VS} [FACTS VS]"; [done|].
   iMod ("VS" with "Hσ") as "(Hσ' & seen' & ana')".
   iMod ("HClose" with "Hσ'") as "$".
   iModIntro; iSplit; [done|].
@@ -372,7 +398,7 @@ Proof.
   by iApply ("Post" with "[$s' $hist $at $FACT]").
 Qed.
 
-Lemma write_head_reducible l (v : val) o C rs ws σ 𝓥:
+Lemma write_base_reducible l (v : val) o C rs ws σ 𝓥:
   alloc_local l C 𝓥.(cur) →
   na_local l rs 𝓥.(cur) →
   (o = NonAtomic → ∃ t m, C = {[t := m]}) →
@@ -380,7 +406,7 @@ Lemma write_head_reducible l (v : val) o C rs ws σ 𝓥:
   (if decide (Relaxed ⊑ o) then True
    else ∃ rsa, atread l 1 rsa ∗
         ⌜atr_local l rsa 𝓥.(cur) ∧ atw_local l ws 𝓥.(cur)⌝) -∗
-  ⌜head_reducible (Write o #l v at 𝓥)%E σ⌝.
+  ⌜base_reducible (Write o #l v at 𝓥)%E σ⌝.
 Proof.
   iIntros (ALLOC NA NASGL) "seen Hσ hist na ag at".
   iDestruct (hist_ctx_hist_allocated with "Hσ hist") as %MALLOC.
@@ -396,7 +422,7 @@ Proof.
     iPureIntro. by do 2 eexists. }
   iPureIntro. subst C. have ALLOC2 := ALLOC.
   destruct ALLOC as [t' [m' [[Eqm' Le']%cell_cut_lookup_Some [_ SEEN]]]].
-  destruct (write_head_step l v v o σ 𝓥) as [σ2 [𝓥2 STEP]];
+  destruct (write_base_step l v v o σ 𝓥) as [σ2 [𝓥2 STEP]];
     [done|apply WF|exact MALLOC| |by rewrite to_of_val|..].
   - do 2 eexists. by rewrite memory_lookup_cell.
   - by rewrite Eqna.
@@ -431,22 +457,28 @@ Lemma iwp_write l (v: val) C Va rs ws o E 𝓥:
             ∧ write_helper 𝓥 o l t ∅ m.(mrel) 𝓥'⌝ }}}.
 Proof.
   iIntros (ALLOC NA AT NASGL SUB Φ) "(>seen & >hist & na & aw & ar) HΦ".
-  iApply wp_lift_atomic_head_step_no_fork; first auto.
+  iApply wp_lift_atomic_base_step_no_fork; first auto.
   iIntros (σ1 ? κ κs ?) "Hσ".
   (* accessing hist_ctx *)
   iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
   iDestruct (hist_ctx_seen_wf with "Hσ seen") as %(WF & HC).
   iDestruct (hist_ctx_hist_good with "Hσ hist") as %WFC.
   iDestruct (hist_ctx_write with "Hσ hist") as "#VS".
-  iDestruct (write_head_reducible with "seen Hσ hist na aw [ar]") as %?; [done..| |].
+  iDestruct (write_base_reducible with "seen Hσ hist na aw [ar]") as %?; [done..| |].
   { case_decide; [done|]. iDestruct "ar" as (rsa) "[? %]". iExists rsa. by iFrame. }
   iMod ("HClose" with "Hσ") as "Hσ".
   (* done accessing hist_ctx *)
   iModIntro. iSplit; [done|].
-  iIntros (v2 σ2 efs Hstep) "!> _"; inv_head_step.
+  iIntros (v2 σ2 efs Hstep) "!> _"; inv_base_step.
+
+  rename select (drf_post _ _ _ _ _) into DRFPost.
+  rename select (option positive) into ot.
+  rename select (list message) into 𝑚s.
+  lazymatch goal with [ X : context[drf_pre _ _ _ _] |- _] => rename X into DRFPre end.
+
   assert (∃ 𝑚, ot = None ∧ 𝑚s = [𝑚]) as [𝑚 [? ?]].
   { inversion_clear DRFPost. by eexists. } subst ot 𝑚s.
-  iDestruct ("VS" $! (mkGB 𝓢' 𝓝' M') with "[%] aw") as (C' t' [Ext1 Ext2]) "{VS} VS".
+  iDestruct ("VS" $! (mkGB _ _ _) with "[%] aw") as (C' t' [Ext1 Ext2]) "{VS} VS".
   { split; [done|]. split; last split; last split;
         [..|done|split]; [..|by inversion DRFPost|by inversion DRFPost|done].
     assert (DRF: drf_pre σ1.(na) 𝓥 σ1.(mem) (event.Write l v o)).
@@ -526,14 +558,14 @@ Proof.
   etrans; [exact SL|]. apply view_sqsubseteq, LE.
 Qed.
 
-Lemma cas_head_reducible σ l q C rs vr (vw: val) orf or ow 𝓥
+Lemma cas_base_reducible σ l q C rs vr (vw: val) orf or ow 𝓥
   (ORF: Relaxed ⊑ orf) (OR: Relaxed ⊑ or) (OW: Relaxed ⊑ ow)
   (ALLOC: alloc_local l C 𝓥.(cur))
   (NA: na_local l rs 𝓥.(cur))
   (COMP: ∀ t m v, C !! t = Some m → 𝓥.(cur) !!w l ⊑ Some t →
                 memval_val_rel m.(mval) v → ∃ vl, v = #vl ∧ lit_comparable vr vl) :
   seen 𝓥 -∗ hist_ctx σ -∗ hist l q C -∗ naread l 1 rs
-  -∗ ⌜head_reducible (CAS #l #vr vw orf or ow at 𝓥)%E σ⌝.
+  -∗ ⌜base_reducible (CAS #l #vr vw orf or ow at 𝓥)%E σ⌝.
 Proof.
   iIntros "seen Hσ hist na".
   iDestruct (hist_ctx_hist_allocated with "Hσ hist") as %MALLOC.
@@ -541,7 +573,7 @@ Proof.
   iDestruct (hist_ctx_seen_wf with "Hσ seen") as %(WF & HC).
   iDestruct (hist_ctx_hist_good with "Hσ hist") as %GOOD.
   iDestruct (hist_ctx_naread_eq with "Hσ na") as %Eqna.
-  destruct (update_head_step l #vr vw vr vw orf or ow _ _ (global_wf_mem _ WF) HC)
+  destruct (update_base_step l #vr vw vr vw orf or ow _ _ (global_wf_mem _ WF) HC)
     as [σ2 [𝓥2 [b STEP]]]; [apply WF|exact MALLOC| | |by apply to_of_val|..];
     [done..|by rewrite Eqna| | | |].
   - specialize (LE l). apply view_sqsubseteq in LE as [LE1 LE2].
@@ -611,22 +643,26 @@ Lemma iwp_cas l vr vw orf or ow C q
   -∗ WP CAS #l #vr vw orf or ow at 𝓥 @ E {{ Φ }}.
 Proof.
   iIntros ">seen >hist ar na aw HΦ".
-  iApply wp_lift_atomic_head_step_no_fork_fupd; first auto.
+  iApply wp_lift_atomic_base_step_no_fork_fupd; first auto.
   iIntros (σ1 ? κ κs ?) "Hσ".
   (* accessing hist_ctx *)
   iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
   iDestruct (hist_ctx_seen_wf with "Hσ seen") as %(WF & HC).
-  iDestruct (cas_head_reducible _ _ _ _ _ _ vw orf or
+  iDestruct (cas_base_reducible _ _ _ _ _ _ vw orf or
                 with "seen Hσ hist na") as %?; [done..|].
   iDestruct (hist_ctx_read with "Hσ hist") as "#VSR".
   iDestruct (hist_ctx_cas with "Hσ hist") as "#VSC".
   iMod ("HClose" with "Hσ") as "Hσ".
   (* done accessing hist_ctx *)
-  iModIntro. iSplit; [done|]. iIntros (v2 σ2 efs Hstep) "_"; inv_head_step.
+  iModIntro. iSplit; [done|]. iIntros (v2 σ2 efs Hstep) "_"; inv_base_step.
   - iClear "VSC".
+    rename select (drf_post _ _ _ _ _) into DRFPost.
+    rename select (option positive) into ot.
+    rename select (list message) into 𝑚s.
+
     assert (∃ tr, ot = Some tr ∧ 𝑚s = []) as [tr [? ?]].
     { inversion_clear DRFPost. by eexists. } subst ot 𝑚s.
-    iDestruct ("VSR" $! (mkGB 𝓢' 𝓝' M') with "[%] [ar]") as "[FACTS VS] {VSR}";
+    iDestruct ("VSR" $! (mkGB _ _ _) with "[%] [ar]") as "[FACTS VS] {VSR}";
       [done|by rewrite decide_True|..].
     iDestruct "FACTS" as %(Ext & ? & t & m & Eqm & Eqvo & RH & ?).
     iSpecialize ("HΦ" $! false _ _ _ C with "[%]").
@@ -644,14 +680,22 @@ Proof.
     iMod ("HΦ" with "[%//] seen' hist ar na aw [%//]") as "HΦ".
     iIntros "!> !>". by iMod "HΦ" as "$".
   - iClear "VSR".
+    rename select (drf_post _ _ _ _ _) into DRFPost.
+    rename select (option positive) into ot.
+    rename select (list message) into 𝑚s.
+    lazymatch goal with [ X : context[drf_pre _ _ _ _] |- _] => rename X into DRFPre end.
+
     assert (∃ tr 𝑚, ot = Some tr ∧ 𝑚s = [𝑚]) as [tr [𝑚 [? ?]]].
     { inversion_clear DRFPost. by do 2 eexists. } subst ot 𝑚s.
-    iDestruct ("VSC" $! (mkGB 𝓢' 𝓝' M') with "[%] ar aw") as (C') "[FACTS VS] {VSC}".
+    iDestruct ("VSC" $! (mkGB _ _ _) with "[%] ar aw") as (C') "[FACTS VS] {VSC}".
     { split; [done|]. split; last split; last split;
         [..|done|done|split]; [..|by inversion DRFPost|done].
       eapply (DRFPre _ _ []); eauto. eapply CasSucS; eauto. by apply to_of_val. }
     iDestruct "FACTS" as
       %(GH&t'&m'&𝓥x&Eqm&?&?&Extx&RH&m&?&EQT&?&?&?&?&?&?&?&?&RLX&ACQ&WH).
+
+    lazymatch goal with [ X : context[𝓥x ⊑ ?V] |- _] => rename V into 𝓥' end.
+
     have ?: atw_local l (ws ∪ {[𝑚.(mto)]}) (Vw ⊔ 𝓥'.(cur)).
     { by eapply write_helper_atw_local; eauto. }
     iSpecialize ("HΦ" with "[%]").
@@ -687,18 +731,27 @@ Lemma iwp_acq_fence E 𝓥 (SUB: ↑histN ⊆ E) :
     FenceAcq at 𝓥 @ E
   {{{ 𝓥', RET #☠ at 𝓥'; seen 𝓥' ∗ ⌜𝓥 ⊑ 𝓥' ∧ 𝓥'.(cur) = 𝓥'.(acq)⌝ }}}.
 Proof.
-  iIntros (Φ) ">seen HΦ". iApply wp_lift_atomic_head_step_no_fork; auto.
+  iIntros (Φ) ">seen HΦ". iApply wp_lift_atomic_base_step_no_fork; auto.
   iIntros (σ1 ? κ κs ?) "Hσ !>". iSplit.
-  - iPureIntro. destruct (acq_fence_head_step σ1 𝓥) as [σ2 [𝓥2 STEP]].
+  - iPureIntro. destruct (acq_fence_base_step σ1 𝓥) as [σ2 [𝓥2 STEP]].
     econstructor. do 3 eexists. exact STEP.
-  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_head_step.
+  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_base_step.
     (* accessing hist_ctx *)
     iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
     iDestruct (hist_ctx_seen_wf with "Hσ seen") as %(WF & HC).
+
+    rename select (drf_post _ _ _ _ _) into DRFPost.
+    rename select (lbl_machine_step _ _ _ _ _ _ _ _ _) into PStep.
+    rename select (option positive) into ot.
+    rename select (list message) into 𝑚s.
+    lazymatch goal with [ X : drf_post _ _ _ _ ?V |- _] => rename V into 𝓝' end.
+    lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ ?M ?Ss |- _] =>
+      rename M into M'; rename Ss into 𝓢' end.
+
     assert (ot = None ∧ 𝑚s = [] ∧ 𝓝' = σ1.(na)) as [?[??]].
     { by inversion DRFPost. } subst ot 𝑚s 𝓝'.
-    assert (M' = σ1.(mem)). { by inversion PStep. } subst M'.
-    assert (𝓢' = σ1.(sc)). { by inversion PStep. } subst 𝓢'.
+    assert (M' = σ1.(mem) ∧ 𝓢' = σ1.(sc)) as []. { by inversion PStep. }
+    subst M' 𝓢'.
     iMod (hist_ctx_acq_fence _ _ _ PStep HC with "Hσ") as "(Hσ & ? & ?)".
     rewrite (_: (mkGB σ1.(sc) σ1.(na) σ1.(mem)) = σ1); [|by destruct σ1].
     iMod ("HClose" with "Hσ") as "$".
@@ -711,14 +764,23 @@ Lemma iwp_rel_fence E 𝓥 (SUB: ↑histN ⊆ E) :
     FenceRel at 𝓥 @ E
   {{{ 𝓥', RET #☠ at 𝓥'; seen 𝓥' ∗ ⌜𝓥 ⊑ 𝓥' ∧ 𝓥'.(frel) = 𝓥'.(cur)⌝}}}.
 Proof.
-  iIntros (Φ) "seen HΦ". iApply wp_lift_atomic_head_step_no_fork; auto.
+  iIntros (Φ) "seen HΦ". iApply wp_lift_atomic_base_step_no_fork; auto.
   iIntros (σ1 ? κ κs ?) "Hσ !>". iSplit.
-  - iPureIntro. destruct (rel_fence_head_step σ1 𝓥) as [σ2 [𝓥2 STEP]].
+  - iPureIntro. destruct (rel_fence_base_step σ1 𝓥) as [σ2 [𝓥2 STEP]].
     econstructor. do 3 eexists. exact STEP.
-  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_head_step.
+  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_base_step.
     (* accessing hist_ctx *)
     iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
     iDestruct (hist_ctx_seen_wf with "Hσ seen") as %(WF & HC).
+
+    rename select (drf_post _ _ _ _ _) into DRFPost.
+    rename select (lbl_machine_step _ _ _ _ _ _ _ _ _) into PStep.
+    rename select (option positive) into ot.
+    rename select (list message) into 𝑚s.
+    lazymatch goal with [ X : drf_post _ _ _ _ ?V |- _] => rename V into 𝓝' end.
+    lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ ?M ?Ss |- _] =>
+      rename M into M'; rename Ss into 𝓢' end.
+
     assert (ot = None ∧ 𝑚s = [] ∧ 𝓝' = σ1.(na)) as [?[??]].
     { by inversion DRFPost. } subst ot 𝑚s 𝓝'.
     assert (M' = σ1.(mem)). { by inversion PStep. } subst M'.
@@ -735,14 +797,23 @@ Lemma iwp_sc_fence E 𝓥 𝓢 (SUB: ↑histN ⊆ E) :
   {{{ 𝓢' 𝓥', RET #☠ at 𝓥';
     seen 𝓥' ∗ sc_view 𝓢' ∗ ⌜𝓥 ⊑ 𝓥' ∧ ∃ 𝓢0, 𝓢 ⊑ 𝓢0 ∧ sc_fence_helper 𝓥 𝓢0 𝓥' 𝓢'⌝}}}.
 Proof.
-  iIntros (Φ) "[>seen >SC] HΦ". iApply wp_lift_atomic_head_step_no_fork; auto.
+  iIntros (Φ) "[>seen >SC] HΦ". iApply wp_lift_atomic_base_step_no_fork; auto.
   iIntros (σ1 ? κ κs ?) "Hσ !>". iSplit.
-  - iPureIntro. destruct (sc_fence_head_step σ1 𝓥) as [σ2 [𝓥2 STEP]].
+  - iPureIntro. destruct (sc_fence_base_step σ1 𝓥) as [σ2 [𝓥2 STEP]].
     econstructor. do 3 eexists. exact STEP.
-  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_head_step.
+  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_base_step.
     (* accessing hist_ctx *)
     iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
     iDestruct (hist_ctx_seen_wf with "Hσ seen") as %(WF & HC).
+
+    rename select (drf_post _ _ _ _ _) into DRFPost.
+    rename select (lbl_machine_step _ _ _ _ _ _ _ _ _) into PStep.
+    rename select (option positive) into ot.
+    rename select (list message) into 𝑚s.
+    lazymatch goal with [ X : drf_post _ _ _ _ ?V |- _] => rename V into 𝓝' end.
+    lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ ?M ?Ss |- _] =>
+      rename M into M'; rename Ss into 𝓢' end.
+
     assert (ot = None ∧ 𝑚s = [] ∧ 𝓝' = σ1.(na)) as [?[??]].
     { by inversion DRFPost. } subst ot 𝑚s 𝓝'.
     assert (M' = σ1.(mem)). { by inversion PStep. } subst M'.
@@ -753,7 +824,9 @@ Proof.
     (* done accessing hist_ctx *)
     iModIntro; iSplit; [done|].
     iApply "HΦ". iFrame. iPureIntro. split; [done|]. eexists. split; [done|].
-    inversion PStep. inversion FSC. simpl in *. by subst.
+    inversion PStep.
+    destruct select (sc_fence_step _ _ _ _).
+    by subst.
 Qed.
 
 Lemma iwp_sc_fence' E 𝓥 (SUB: ↑histN ⊆ E) :
@@ -762,14 +835,23 @@ Lemma iwp_sc_fence' E 𝓥 (SUB: ↑histN ⊆ E) :
   {{{ 𝓢' 𝓥', RET #☠ at 𝓥';
     seen 𝓥' ∗ sc_view 𝓢' ∗ ⌜𝓥 ⊑ 𝓥' ∧ ∃ 𝓢0, sc_fence_helper 𝓥 𝓢0 𝓥' 𝓢'⌝}}}.
 Proof.
-  iIntros (Φ) "seen HΦ". iApply wp_lift_atomic_head_step_no_fork; auto.
+  iIntros (Φ) "seen HΦ". iApply wp_lift_atomic_base_step_no_fork; auto.
   iIntros (σ1 ? κ κs n) "Hσ !>". iSplit.
-  - iPureIntro. destruct (sc_fence_head_step σ1 𝓥) as [σ2 [𝓥2 STEP]].
+  - iPureIntro. destruct (sc_fence_base_step σ1 𝓥) as [σ2 [𝓥2 STEP]].
     econstructor. do 3 eexists. exact STEP.
-  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_head_step.
+  - iNext. iIntros (v2 σ2 efs Hstep) "_"; inv_base_step.
     (* accessing hist_ctx *)
     iMod (hist_interp_open _ _ SUB with "Hσ") as "[Hσ HClose]".
     iDestruct (hist_ctx_seen_wf with "Hσ seen") as %(WF & HC).
+
+    rename select (drf_post _ _ _ _ _) into DRFPost.
+    rename select (lbl_machine_step _ _ _ _ _ _ _ _ _) into PStep.
+    rename select (option positive) into ot.
+    rename select (list message) into 𝑚s.
+    lazymatch goal with [ X : drf_post _ _ _ _ ?V |- _] => rename V into 𝓝' end.
+    lazymatch goal with [ X : lbl_machine_step _ _ _ _ _ _ _ ?M ?Ss |- _] =>
+      rename M into M'; rename Ss into 𝓢' end.
+
     assert (ot = None ∧ 𝑚s = [] ∧ 𝓝' = σ1.(na)) as [?[??]].
     { by inversion DRFPost. } subst ot 𝑚s 𝓝'.
     assert (M' = σ1.(mem)). { by inversion PStep. } subst M'.
@@ -779,7 +861,9 @@ Proof.
     (* done accessing hist_ctx *)
     iModIntro; iSplit; [done|].
     iApply "HΦ". iFrame. iPureIntro. split; [done|]. eexists.
-    inversion PStep. inversion FSC. simpl in *. by subst.
+    inversion PStep.
+    destruct select (sc_fence_step _ _ _ _).
+    by subst.
 Qed.
 
 (* TODO: add syscall to the language *)

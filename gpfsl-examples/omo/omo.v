@@ -297,8 +297,8 @@ Proof.
   inversion EQ2. subst x omo0 st1 stlist E0. clear EQ2. rename stlist0 into stlist.
   destruct (decide (i = length omo)) as [->|NEQ].
   { have EQlen : length (omo ++ [(e, es)]) = length (stlist ++ [st3]) by eapply interp_omo_length.
-    rewrite take_app. rewrite !app_length /= in EQlen. replace (length omo) with (length stlist) by lia.
-    rewrite take_app. by destruct H2 as [_ [? _]]. }
+    rewrite take_app_length. rewrite !app_length /= in EQlen. replace (length omo) with (length stlist) by lia.
+    rewrite take_app_length. by destruct H2 as [_ [? _]]. }
   rewrite app_length /= in LT.
   have LT' : i < length omo by lia.
   destruct H2 as [_ [H2 _]]. specialize (IHomo LT' _ H2).
@@ -553,7 +553,7 @@ Lemma length_concat_fmap_take_plus_S (f : _ → list event_id) gen1' omo x N
 Proof.
   apply lookup_lt_Some in GEN1 as LEgen1'.
   rewrite -{1}(take_drop gen1' omo).
-  rewrite take_add_app; last first. { rewrite take_length. lia. }
+  rewrite take_app_add'; last first. { rewrite take_length. lia. }
   rewrite fmap_app concat_app app_length.
   rewrite (drop_S _ _ _ GEN1). rewrite firstn_cons fmap_cons /=.
   rewrite app_length. done.
@@ -642,7 +642,7 @@ Proof.
   erewrite take_S_r; [|done].
   have Hgen : gen = length (take gen omo).
   { rewrite take_length. apply lookup_lt_Some in LOOKUP. lia. }
-  by rewrite {1}Hgen drop_app /lin_of_omo /= app_nil_r.
+  by rewrite {1}Hgen drop_app_length /lin_of_omo /= app_nil_r.
 Qed.
 
 Lemma lin_of_omo_take_S_r omo gen e es
@@ -1387,7 +1387,7 @@ Proof.
     destruct H2 as [l H2]. rewrite !H2.
     have EQ : gen = length (omo_write_op omo) + (gen - length (omo_write_op omo)).
     { rewrite omo_write_op_length in LEgen. lia. }
-    rewrite {1}EQ take_add_app; [|done]. simplify_list_eq. by eapply prefix_app_r.
+    rewrite {1}EQ take_app_add'; [|done]. simplify_list_eq. by eapply prefix_app_r.
 Qed.
 
 Lemma lin_perm_omo_inj (E : history) omo
@@ -1856,7 +1856,7 @@ Proof.
     erewrite lin_of_omo_take_S_r; [|done]. rewrite app_length.
     set idx := length (lin_of_omo (take i omo)).
     rewrite -(take_drop idx eeVs1).
-    rewrite take_add_app; last first.
+    rewrite take_app_add'; last first.
     { rewrite take_length Nat.min_l; [done|]. apply (f_equal length) in EID1. rewrite fmap_length in EID1. rewrite EID1.
       subst idx. unfold lin_of_omo. rewrite -{-1}(take_drop i omo). simplify_list_eq. rewrite concat_app app_length. lia. }
     rewrite interp_app. exists st'. split; [done|]. simpl.
@@ -1880,7 +1880,7 @@ Proof.
         have Hl : l.*1 = es.
         { have Heq' : (take (S (length es)) (drop idx eeVs1)).*1 = ((e, eV) :: l).*1 by rewrite Heq.
           rewrite fmap_take fmap_drop fmap_cons EID1 /lin_of_omo in Heq'.
-          rewrite -(take_drop i omo) in Heq'. simplify_list_eq. rewrite concat_app drop_app (drop_S _ (e, es)) in Heq'; [|done].
+          rewrite -(take_drop i omo) in Heq'. simplify_list_eq. rewrite concat_app drop_app_length (drop_S _ (e, es)) in Heq'; [|done].
           simplify_list_eq. done. }
         have VALID : eid_to_event_valid E l.
         { rewrite /eid_to_event_valid Forall_lookup. intros i' [e' eV'] Hi'.

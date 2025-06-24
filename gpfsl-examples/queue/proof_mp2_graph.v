@@ -112,7 +112,7 @@ Proof using All.
     awp_apply (enqueue_spec with "⊒V QL"); [solve_ndisj|done|].
     iInv mpN as (G1) "(FI & QI & >●m & >◯m & >%Hv)".
     iAaccIntro with "QI".
-    { iFrame. iIntros "QI !> !>". iExists _. iFrame. done. }
+    { iFrame. iIntros "QI !> !>". iFrame. done. }
     iIntros (V1 G1' enqId1 enq1 Venq1 M1') "(QI & #⊒V1 & #QL1 & %F) !>".
     set (eV1 := mkGraphEvent enq1 Venq1 M1') in *.
     rewrite /is_enqueue in F.
@@ -134,7 +134,7 @@ Proof using All.
     iDestruct (graph_master_snap_included with "Gm Gs") as %SubG1'2.
     iSpecialize ("QI" with "[$Gm]").
     iAaccIntro with "QI".
-    { iFrame. iIntros "QI !> !>". iExists _. iFrame. done. }
+    { iFrame. iIntros "QI !> !>". iFrame. done. }
     iIntros (V2 G2' enqId2 enq2 Venq2 M2') "(QI & #⊒V2 & #QL2 & %F) !>".
     set (eV2 := mkGraphEvent enq2 Venq2 M2') in *.
     rewrite /is_enqueue in F.
@@ -184,7 +184,7 @@ Proof using All.
     iInv mpN as (G) "(FI & QI & >●m & >◯m & >%Hv)".
     iDestruct (QueueInv_QueueConsistent with "QI") as "#>%QC".
     iAaccIntro with "QI".
-    { iFrame. iIntros "QI !> !>". iExists _. iFrame. done. }
+    { iFrame. iIntros "QI !> !>". iFrame. done. }
     iIntros (v V' G' enqId deqId enq deq Vdeq M') "(QI & #⊒V' & #QL' & %F) !>".
     iSplitL; last by iIntros. iNext. iExists G'.
     set (dV := mkGraphEvent deq Vdeq M') in *.
@@ -262,7 +262,7 @@ Proof using All.
     iFrame "Pts". iExists t1, V1. iSplit; [done|]. iFrame "QL". }
 
   iIntros "!>".
-  iDestruct "QL" as (G0 M0 ????)
+  iDestruct "QL" as (G0 M0 e1 e2 eV1 eV2)
             "(#QL & %NEe12 & %HeV1 & %HeV2 & %Henq1 & %Henq2 & %HM1 & %HM2)".
   iDestruct (view_at_elim with "[SV'] QL") as "{QL} #QL".
   { iApply (monPred_in_mono with "SV'"). simpl. solve_lat. }
@@ -289,7 +289,7 @@ Proof using All.
 
   iAaccIntro with "QI".
   { iDestruct "◯m" as "[◯m $]". iFrame. iIntros "QI !> !>".
-    iExists _. iFrame. done. }
+    iFrame. done. }
 
   iIntros (v V' G' enqId deqId enq deq Vdeq M') "(QI & #⊒V' & #QL' & %F)".
   set (dV := mkGraphEvent deq Vdeq M') in *.

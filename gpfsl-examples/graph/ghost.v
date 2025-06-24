@@ -73,7 +73,7 @@ Definition graph_snap γg G M : vProp :=
 Lemma ghost_graph_update γ G G' (Le: G ⊑ G') :
   graph_gmaster γ 1 G ==∗ graph_gmaster γ 1 G'.
 Proof.
-  apply own_update, prod_update; simpl.
+  apply bi.entails_wand, own_update, prod_update; simpl.
   - by apply mono_list_update, Le.
   - apply lat_auth_update. split; apply Le.
 Qed.
@@ -81,7 +81,7 @@ Qed.
 Lemma ghost_graph_master_snap γ q G :
   graph_gmaster γ q G -∗ graph_gsnap γ G.
 Proof.
-  apply own_mono, prod_included. split.
+  apply bi.entails_wand, own_mono, prod_included. split.
   - apply mono_list_included.
   - apply lat_auth_included.
 Qed.
@@ -90,7 +90,7 @@ Lemma ghost_graph_snap_sub γ G G' :
   G ⊑ G' →
   graph_gsnap γ G' -∗ graph_gsnap γ G.
 Proof.
-  intros Le. apply own_mono, prod_included. split.
+  intros Le. apply bi.entails_wand, own_mono, prod_included. split.
   - apply mono_list_lb_mono, Le.
   - apply lat_lb_mono. split; apply Le.
 Qed.
@@ -203,7 +203,7 @@ Proof.
 Qed.
 
 Lemma graph_master_snap_included' γg q G G' M V V' :
-  @{V} graph_master γg q G -∗ @{V'} graph_snap γg G' M -∗
+  @{V} graph_master γg q G ⊢ @{V'} graph_snap γg G' M -∗
   ⌜ G' ⊑ G ⌝.
 Proof.
   iIntros "[G _] [Gs _]". rewrite !view_at_objective_iff.
@@ -211,10 +211,10 @@ Proof.
 Qed.
 
 Lemma graph_master_snap_included γg q G G' M :
-  graph_master γg q G -∗ graph_snap γg G' M -∗ ⌜ G' ⊑ G ⌝.
+  graph_master γg q G ⊢ graph_snap γg G' M -∗ ⌜ G' ⊑ G ⌝.
 Proof. by apply view_at_wand_lr, graph_master_snap_included'. Qed.
 Lemma graph_master_snap_included_2 γg q G G' M V' :
-  graph_master γg q G -∗ @{V'} graph_snap γg G' M -∗ ⌜ G' ⊑ G ⌝.
+  graph_master γg q G ⊢ @{V'} graph_snap γg G' M -∗ ⌜ G' ⊑ G ⌝.
 Proof. by apply view_at_wand_l, graph_master_snap_included'. Qed.
 
 Lemma graph_snap_mono γg G M G' M' :

@@ -74,9 +74,9 @@ Qed.
   AsFractional (view_tok γ q) (view_tok γ) q.
 Proof. split; [done|apply _]. Qed.
 
-#[global] Instance frame_view_tok p γ q1 q2 RES :
-  FrameFractionalHyps p (view_tok γ q1) (view_tok γ) RES q1 q2 →
-  Frame p (view_tok γ q1) (view_tok γ q2) RES | 5.
+#[global] Instance frame_view_tok p γ q1 q2 q :
+  FrameFractionalQp q1 q2 q →
+  Frame p (view_tok γ q1) (view_tok γ q2) (view_tok γ q) | 5.
 Proof. apply: frame_fractional. Qed.
 
 Lemma view_tok_valid γ q : view_tok γ q -∗ ⌜ ✓ q ⌝.

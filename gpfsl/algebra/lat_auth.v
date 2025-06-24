@@ -126,11 +126,11 @@ Qed.
 
 Lemma own_master_update γ a b (Ext : a ⊑ b) :
   own γ (●L a) ==∗ own γ (●L b).
-Proof. by apply own_update, lat_auth_update. Qed.
+Proof. by apply bi.entails_wand, own_update, lat_auth_update. Qed.
 
 Lemma own_master_update_join γ a b :
   own γ (●L a) ==∗ own γ (●L (a ⊔ b)).
-Proof. apply own_update, lat_auth_update_join. Qed.
+Proof. apply bi.entails_wand, own_update, lat_auth_update_join. Qed.
 
 Lemma own_snapshot_downclosed γ a b (Le : a ⊑ b) :
   own γ (◯L b) ⊢ own γ (◯L a).
