@@ -687,6 +687,7 @@ Module base.
 
   Class Atomic (e : expr) := atomic :
     match e with
+    | Read NonAtomic _ | Write NonAtomic _ _  => False
     | Read _ e | Alloc e => is_Some (to_val e)
     | Write _ e1 e2 | Free e1 e2 => is_Some (to_val e1) ∧ is_Some (to_val e2)
     | CAS e0 e1 e2 _ _ _ =>
@@ -694,9 +695,20 @@ Module base.
     | Fork _ | FenceRel | FenceAcq | FenceSC => True
     | _ => False
     end.
+
 End base.
 
 Export base.
+
+#[global] Instance atomic_read_atomic o l :
+  TCOr (TCEq o Relaxed) (TCEq o AcqRel) ->
+  Atomic (Read o (Lit (LitLoc l))).
+Proof. intros [->| ->]; simpl; by eauto. Qed.
+
+#[global] Instance atomic_write_atomic o l v :
+  TCOr (TCEq o Relaxed) (TCEq o AcqRel) ->
+  Atomic (Write o (Lit (LitLoc l)) (of_val v)).
+Proof. intros [->| ->]; split; eauto using to_of_val. Qed.
 
 (* Some coercions for expresions *)
 Coercion lit_of_bool : bool >-> lit.
@@ -863,7 +875,7 @@ Proof.
       rewrite ?to_of_val; eauto.
   - apply ectxi_language_sub_redexes_are_values=> /= Ki [e' ?] Hfill.
     apply/fmap_is_Some. revert He. inversion Hfill as [Hfill']; subst; clear Hfill.
-    destruct Ki, e'=>//=; naive_solver.
+    destruct Ki, e'=>//=; try destruct o; naive_solver.
 Qed.
 
 Lemma fill_base_nopro (K : list nopro_lang.ectx_item) e 𝓥 :

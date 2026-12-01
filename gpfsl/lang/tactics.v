@@ -164,6 +164,7 @@ Qed.
 
 Definition is_atomic (e : expr) :=
   match e with
+  | Read NonAtomic _ | Write NonAtomic _ _  => false
   | Read _ e | Alloc e => bool_decide (is_Some (to_val e))
   | Write _ e1 e2 | Free e1 e2 => bool_decide (is_Some (to_val e1) ∧ is_Some (to_val e2))
   | CAS e0 e1 e2 _ _ _ =>
@@ -173,9 +174,10 @@ Definition is_atomic (e : expr) :=
   end.
 
 Lemma is_atomic_correct e :
-  is_atomic e  → Atomic (to_expr e).
+  is_atomic e → Atomic (to_expr e).
 Proof.
-  destruct e=>//=; naive_solver eauto using base.as_val_is_Some, to_val_is_Some, bool_decide_spec.
+  destruct e=>//=; try destruct o;
+  naive_solver eauto using base.as_val_is_Some, to_val_is_Some, bool_decide_spec.
 Qed.
 End W.
 
