@@ -26,7 +26,7 @@ Definition may_advance_loop : val :=
       #true
     else
       let: "continue" := (λ: [],
-        let: "next" :=  !("slot" +ₗ #slotNext) in
+        let: "next" :=  !ʳˡˣ("slot" +ₗ #slotNext) in
         "loop" ["next"; "g_epoch"]
       ) in
       let: "value" := !ᵃᶜ("slot" +ₗ #slotValue) in

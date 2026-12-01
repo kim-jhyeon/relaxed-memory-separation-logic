@@ -1698,7 +1698,7 @@ Proof.
   iClear "◯Msg'".
 
   iDestruct (monPred_in_bot) as "#⊒∅".
-  wp_apply (ROSeen_read_non_atomic with "[$Sn⊒ $Sn↦ $⊒∅]"); [done|].
+  wp_apply (ROSeen_read_atomic with "[$Sn⊒ $Sn↦ $⊒∅]"); [done|done|].
   iIntros (V) "([<- _]& #⊒V & Sn↦)".
 
   replace ((Vh ⊔ Vn) ⊔ V) with (Vh ⊔ (Vn ⊔ V)); [|solve_lat].

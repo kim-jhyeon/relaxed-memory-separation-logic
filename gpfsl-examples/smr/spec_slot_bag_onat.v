@@ -182,7 +182,7 @@ Definition slot_read_next_spec' : Prop :=
   ∀ γ sbvmap (slist sslist : list loc) slotBag (slot : loc) idx tid E (Sub : ↑histN ⊆ E)
       (_ : sslist !! idx = Some slot),
   {{{ SlotBag γ slotBag sbvmap slist ∗ SeenSlotList γ slotBag sslist }}}
-    ! #(slot >> slotNext) @ tid; E
+    !ʳˡˣ #(slot >> slotNext) @ tid; E
   {{{ RET #(oloc_to_lit (last (take idx sslist)));
       SlotBag γ slotBag sbvmap slist }}}.
 

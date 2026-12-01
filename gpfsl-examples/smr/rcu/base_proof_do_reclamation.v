@@ -370,7 +370,7 @@ Proof.
       iModIntro. wp_pures. rewrite bool_decide_true; [|lia].
       wp_pures. rewrite bool_decide_false; last first.
       { unfold not. intros H. rewrite bool_decide_true in H; [|done]. done. }
-      wp_pure _ credit:"£". wp_pures. rewrite -[Z.to_nat 0]/(0%nat). wp_bind (! _)%E.
+      wp_pure _ credit:"£". wp_pures. rewrite -[Z.to_nat 0]/(0%nat). wp_bind (!ʳˡˣ _)%E.
 
       (* Inv access 3: read next field of slot *)
       Local Opaque RcuDomainInternal.
@@ -484,7 +484,7 @@ Proof.
         iFrame "HFR2 HFMono2 SRI@Vbrcu GEMI2". iPureIntro. split_and!; try done. }
 
       iModIntro. wp_pures. rewrite bool_decide_false; [|lia].
-      wp_pure _ credit:"£". wp_pures. rewrite -[Z.to_nat 0]/(0%nat). wp_bind (! _)%E.
+      wp_pure _ credit:"£". wp_pures. rewrite -[Z.to_nat 0]/(0%nat). wp_bind (!ʳˡˣ _)%E.
 
       (* Inv access 3: read next field of slot *)
       Local Opaque RcuDomainInternal.
@@ -1408,10 +1408,12 @@ Proof.
     γR γe_nums γfen γge γges γav lBag rList) "(%Hγd & #eGf & #geGf & [-> %EQlenehistFgehistF])".
   unfold encode_wrapper in Hγd.
 
-  wp_pure _ credit:"£". wp_pures. rewrite -[Z.to_nat 1]/(1%nat). wp_bind (! _)%E.
+  wp_pure _ credit:"£". wp_pures. rewrite -[Z.to_nat 1]/(1%nat).
   iDestruct "D" as (?) "[⊒Vbrcu Inv]".
 
-  (* Inv access 1: non-atomically read to get the location of retired list *)
+  (* Inv access 1: take a fraction of the retired list field. The non-atomic
+     read that uses it happens after the invariant is closed. *)
+  iApply fupd_wp.
   Local Opaque RcuDomainInternal.
   iInv "Inv" as "H" "Inv_close".
   Local Transparent RcuDomainInternal.
@@ -1435,7 +1437,6 @@ Proof.
   { iDestruct "d₁↦" as (?) "[ptr ptr']".
     iDestruct (view_at_elim with "⊒Vbrcu ptr'") as "ptr'".
     iSplitL "ptr"; iExists _; iFrame. }
-  wp_read. iClear "d₁↦'". clear q1.
 
   (* Close the invariant *)
   iMod ("Inv_close" with "[Hγinfo●1 Hγptrs●1 Hγeh●1 Hγgeh●1 Hγrs●1 Hγsb●1 Hγrl●1
@@ -1444,8 +1445,10 @@ Proof.
       Hγav●1 Hγfen●1 ARE1 GEI1 SI1 UF1 Hγge●1 d₂↦ d↦ d₁↦ API1 RecInfo1 BIG_rL1".
     iFrame "HFR1 HFMono1 SRI@Vbrcu GEMI1". iPureIntro. split_and!; try done. }
 
+  iModIntro. wp_read. iClear "d₁↦'". clear q1.
+
   (* Inv access 2: execute `retired_list_pop_all` *)
-  iModIntro. wp_let.
+  wp_let.
   awp_apply (rls.(retired_list_pop_all_spec) _ _ _ (rcu_rlistN N) with "IRL").
   Local Opaque RcuDomainInternal.
   iInv "Inv" as "H".
