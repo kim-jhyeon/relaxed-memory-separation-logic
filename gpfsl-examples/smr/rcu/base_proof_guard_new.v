@@ -57,10 +57,12 @@ Proof.
   rewrite /guard_new_spec'. intros.
   iIntros "#D" (Φ) "!> _ HΦ".
 
-  wp_lam. wp_pure _ credit:"£". rewrite -[Z.to_nat 0]/(0%nat). wp_bind (! _)%E.
+  wp_lam. wp_pure _ credit:"£". rewrite -[Z.to_nat 0]/(0%nat).
   iPoseProof "D" as (?) "[⊒Vbrcu Inv]".
 
-  (* Inv access 1: non-atomic read to get slot bag location *)
+  (* Inv access 1: take a fraction of the slot bag field. The non-atomic read
+     that uses it happens after the invariant is closed. *)
+  iApply fupd_wp.
   Local Opaque RcuDomainInternal.
   iInv "Inv" as "H" "Inv_close".
   Local Transparent RcuDomainInternal.
@@ -78,7 +80,6 @@ Proof.
   iAssert (@{Vbrcu} (∃ q, (d >> 0) ↦{q} #lBag) ∗ (∃ q, (d >> 0) ↦{q} #lBag))%I with "[d↦]" as "[d↦ [%q d↦']]".
   { iDestruct "d↦" as (?) "[d↦ d↦']". iDestruct (view_at_elim with "⊒Vbrcu d↦'") as "d↦'".
     iSplitL "d↦"; iExists _; iFrame. }
-  wp_read. iClear "d↦'". clear q.
 
   (* Close the invariant *)
   iMod ("Inv_close" with "[Hγinfo●1 Hγptrs●1 Hγeh●1 Hγgeh●1 Hγrs●1 Hγsb●1 Hγrl●1
@@ -87,7 +88,7 @@ Proof.
       Hγav●1 Hγfen●1 ARE1 GEI1 SI1 UF1 Hγge●1 d₂↦ d↦ d₁↦ API1 RecInfo1 BIG_rL1".
     iFrame "HFR1 HFMono1 SRI@Vbrcu GEMI1". iPureIntro. split_and!; try done. }
 
-  iModIntro. wp_let.
+  iModIntro. wp_read. iClear "d↦'". clear q. wp_let.
   iDestruct (view_at_elim with "⊒Vbrcu SRI@Vbrcu") as "SRI".
   iDestruct "SRI" as "[ISB _]".
 

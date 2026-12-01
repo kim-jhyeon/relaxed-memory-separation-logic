@@ -70,10 +70,12 @@ Proof.
   wp_apply (guard_activate_spec with "[$G]").
   iIntros (γg rV) "G".
 
-  wp_seq. wp_pure _ credit:"£". rewrite -[Z.to_nat 1]/(1%nat). wp_bind (! _)%E.
+  wp_seq. wp_pure _ credit:"£". rewrite -[Z.to_nat 1]/(1%nat).
   iPoseProof "D" as (?) "[⊒Vbrcu Inv]".
 
-  (* Inv access 1: non-atomically read to get retired list location *)
+  (* Inv access 1: take a fraction of the retired list field. The non-atomic
+     read that uses it happens after the invariant is closed. *)
+  iApply fupd_wp.
   Local Opaque RcuDomainInternal.
   iInv "Inv" as "H" "Inv_close".
   Local Transparent RcuDomainInternal.
@@ -93,7 +95,6 @@ Proof.
   { iDestruct "d₁↦" as (?) "[ptr ptr']".
     iDestruct (view_at_elim with "⊒Vbrcu ptr'") as "ptr'".
     iSplitL "ptr"; iExists _; iFrame. }
-  wp_read. iClear "d₁↦'". clear q1.
 
   (* Close the invariant *)
   iMod ("Inv_close" with "[Hγinfo●1 Hγptrs●1 Hγeh●1 Hγgeh●1 Hγrs●1 Hγsb●1 Hγrl●1
@@ -102,7 +103,7 @@ Proof.
       Hγav●1 Hγfen●1 ARE1 GEI1 SI1 UF1 Hγge●1 d₂↦ d↦ d₁↦ API1 RecInfo1 BIG_rL1".
     iFrame "HFR1 HFMono1 SRI@Vbrcu GEMI1". iPureIntro. split_and!; try done. }
 
-  iModIntro. wp_pures. rewrite -[Z.to_nat 0]/(0%nat).
+  iModIntro. wp_read. iClear "d₁↦'". clear q1. wp_pures. rewrite -[Z.to_nat 0]/(0%nat).
 
   iDestruct "G" as (??????????????????? g_slot g_si g_vs g_e g_ehistF g_gehistF)
     "(%Hγd' & _ & g↦ & g₁↦ & †g & Slot & #⊒g_vs & #⊒g_vs_last & #GAS & %LASTg_vs & g_si=g_e & H)".
